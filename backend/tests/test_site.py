@@ -77,16 +77,22 @@ def test_site_nao_mostra_dado_de_paciente(cliente, conn, clinica):  # noqa: F811
     r = TestClient(app).get(f"/site/{_slug(conn, clinica)}")
     assert "Paciente Secreto" not in r.text and "955558888" not in r.text
 
-def test_materiais_promocionais_saem_do_build_estatico():
-    from pathlib import Path
-    materiais = Path(__file__).resolve().parents[2] / "docs" / "divulgacao"
-    for nome, titulo in (
-        ("TemHorario-Apresentacao.html", "TemHorario · Apresentação"),
-        ("TemHorario-Venda.html", "TemHorario · Material de venda"),
+def test_materiais_de_apresentacao_e_venda_sao_publicos():
+    anon = TestClient(app)
+    for rota, titulo in (
+        ("/apresentacao", "TemHorario · Apresentação"),
+        ("/apresentacao/", "TemHorario · Apresentação"),
+        ("/venda", "TemHorario · Material de venda"),
+        ("/venda/", "TemHorario · Material de venda"),
+        ("/vendas", "TemHorario · Material de venda"),
     ):
-        html = (materiais / nome).read_text(encoding="utf-8")
-        assert "<!doctype html>" in html.lower()
-        assert titulo in html and len(html) > 10000
+        r = anon.get(rota)
+        assert r.status_code == 200
+        assert r.headers["content-type"].startswith("text/html")
+        assert r.headers["cache-control"] == "no-cache"
+        assert "<!doctype html>" in r.text.lower()
+        assert len(r.text) > 10000
+        assert titulo in r.text
 
 
 def test_publicar_so_admin_e_so_com_primeiros_passos(cliente, conn, clinica):  # noqa: F811

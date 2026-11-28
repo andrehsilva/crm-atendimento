@@ -18,7 +18,7 @@ from app.core.producao import problemas
 from app.db import fechar_pool
 from app.eventos import distribuidor
 from app.mensagens.agendador import agendador
-from app.painel_web import servir_painel
+from app.painel_web import servir_materiais, servir_painel
 
 settings = get_settings()
 
@@ -87,6 +87,9 @@ app.include_router(canais.router)
 app.include_router(notificacoes.router)
 app.include_router(tratamentos.router)
 app.include_router(pergunte.router)
+
+# Páginas públicas de apresentação e venda (funcionam também no desenvolvimento, sem o painel compilado).
+servir_materiais(app)
 
 # Um serviço só (Easypanel): se o painel compilado estiver junto, o backend também entrega as telas.
 # Fica por último para não engolir as rotas da API.
