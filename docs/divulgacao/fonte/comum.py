@@ -87,6 +87,155 @@ body{background:var(--surface)}
 .mob .abas i{display:block;width:16px;height:16px;border-radius:5px;border:1.6px solid currentColor;margin:0 auto 3px}
 """
 
+WEB = """
+/* ===================== páginas web (apresentação e venda) ===================== */
+:root{--ink:#16121a;--ink-2:#221b25;--paper:#faf7f4;--sand:#f0e8e1;--sand-2:#e7dcd3;
+--marca:#b85c74;--marca-escura:#7d3a4d;--marca-soft:#f5e3e9;
+--text:#1e1a21;--muted:#6e6672;--line:#e3d9d1;--bg:#f0e8e1;--surface:#faf7f4;
+--verde:#1f7a43;--verde-soft:#e1f4e8;--azul:#1f6aa8;--azul-soft:#e3effa;
+--ambar:#9a6a0c;--ambar-soft:#fcf1dc;--vermelho:#c0362e;--vermelho-soft:#fce8e6;--max:1240px}
+html{scroll-behavior:smooth}
+body{background:var(--paper);color:var(--text);line-height:1.55;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+img{max-width:100%}
+a{color:inherit;text-decoration:none}
+a:focus-visible,button:focus-visible{outline:2px solid var(--marca);outline-offset:3px}
+.wrap{width:min(var(--max),100% - 48px);margin-inline:auto}
+.section{padding:clamp(72px,9vw,124px) 0}
+.section.sand{background:var(--sand)}
+.section.dark{background:var(--ink);color:#fff}
+.section.dark .lead,.section.dark .muted{color:#b7afb9}
+.display{font-size:clamp(40px,4.9vw,68px);line-height:.98;letter-spacing:-.05em;font-weight:700}
+.h2{font-size:clamp(30px,3.4vw,48px);line-height:1.04;letter-spacing:-.04em;font-weight:700}
+h3{font-weight:600}
+.lead{font-size:clamp(16px,1.4vw,20px);line-height:1.7;color:var(--muted);max-width:56ch}
+.note{font-size:14px;line-height:1.65;color:var(--muted);max-width:78ch;margin-top:30px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;border-radius:999px;padding:15px 28px;font-weight:600;font-size:15px;border:1px solid transparent;transition:background .18s ease,border-color .18s ease,color .18s ease;white-space:nowrap}
+.btn-primary{background:var(--marca);color:#fff}
+.btn-primary:hover{background:var(--marca-escura)}
+.btn-ghost{border-color:rgba(255,255,255,.3);color:#fff}
+.btn-ghost:hover{border-color:#fff;background:rgba(255,255,255,.07)}
+.btn-sm{padding:11px 22px;font-size:14px}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:clamp(32px,6vw,88px);align-items:center}
+.split.wide{grid-template-columns:1.08fr .92fr}
+.split.narrow{grid-template-columns:.92fr 1.08fr}
+.section-head{border-top:1px solid var(--line);padding-top:clamp(22px,3vw,34px);margin-bottom:clamp(36px,5vw,60px)}
+.section-head .h2{max-width:32ch}
+.section.dark .section-head{border-color:rgba(255,255,255,.16)}
+.split-head{display:grid;grid-template-columns:1fr 1fr;gap:clamp(28px,5vw,72px);align-items:end;border-top:1px solid var(--line);padding-top:clamp(22px,3vw,34px);margin-bottom:clamp(32px,4vw,52px)}
+.split-head .h2{max-width:18ch}
+.section.dark .split-head{border-color:rgba(255,255,255,.16)}
+.checklist{list-style:none;display:grid;gap:16px;margin-top:28px}
+.checklist li{position:relative;padding-left:34px;font-size:clamp(15px,1.25vw,17px);line-height:1.6;color:#3d3642}
+.checklist li b{font-weight:600;color:var(--text)}
+.checklist li::before{content:"";position:absolute;left:0;top:.75em;width:14px;height:1px;background:var(--marca)}
+.section.dark .checklist li{color:#d4ccd7}
+.section.dark .checklist li b{color:#fff}
+.section.dark .checklist li::before{background:#f0a8bd}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:30px}
+.chips span{border:1px solid var(--line);border-radius:6px;padding:10px 18px;font-size:14px;color:var(--muted)}
+.caption{font-size:12px;color:var(--muted);margin-top:14px}
+.visual{display:flex;justify-content:center;align-items:center}
+.visual .fone{width:280px}
+.visual .fone .tela{height:540px}
+.visual .chat{justify-content:flex-end}
+.wide-shot{margin-top:8px}
+/* hero */
+.hero{background:var(--ink);color:#fff;position:relative;overflow:hidden}
+.hero-bar{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:26px 0;position:relative;z-index:2}
+.hero-nav{display:flex;gap:28px;font-size:14px;color:#c8c0cc}
+.hero-nav a:hover{color:#fff}
+.hero-tag{font-size:13px;color:#8a8290}
+.hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:clamp(32px,6vw,80px);align-items:center;padding:clamp(32px,4.5vw,56px) 0 clamp(24px,3vw,40px);position:relative;z-index:2}
+.hero-kicker{display:flex;align-items:center;gap:12px;font-size:14px;color:#c8c0cc;margin-bottom:28px}
+.hero-kicker .dot{width:14px;height:1px;background:#f0a8bd}
+.hero .lead{margin-top:26px;color:#b7afb9}
+.hero-actions{display:flex;gap:12px;margin-top:36px;flex-wrap:wrap}
+.hero-note{margin-top:32px;font-size:13px;color:#8a8290;max-width:48ch;line-height:1.65}
+.hero-visual{position:relative;display:flex;justify-content:center;align-items:center}
+.hero-visual .fone{width:292px;border-radius:42px;padding:11px;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.hero-visual .fone .tela{height:584px;border-radius:32px}
+.hero-visual .chat{font-size:12px;justify-content:flex-end}
+/* quadro do dia (motivo de agenda) */
+.hero-day{border-top:1px solid rgba(255,255,255,.14);position:relative;z-index:2}
+.day-board{padding:22px 0 30px}
+.day-board-top{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin-bottom:18px}
+.day-board-top b{font-size:13px;font-weight:600;letter-spacing:.01em}
+.day-board-top span{font-size:12px;color:#8a8290}
+.day-board-track{display:grid;grid-template-columns:repeat(5,1fr)}
+.slot{border-left:1px solid rgba(255,255,255,.12);padding:0 18px}
+.slot:first-child{border-left:0;padding-left:0}
+.slot .t{display:block;font-size:11px;color:#8a8290;margin-bottom:9px}
+.appt{border-left:2px solid;padding:1px 0 1px 10px;font-size:12px;line-height:1.4}
+.appt b{display:block;font-weight:600;color:#fff}
+.appt small{display:block;color:#a79faa;font-size:11px;margin-top:1px}
+.appt.ok{border-color:#5fd18a}
+.appt.now{border-color:#f0a8bd}
+.appt.wait{border-color:#7a7281}
+.slot.now .t{color:#f0a8bd}
+.slot.now .t::after{content:"agora";margin-left:8px;font-size:10px;color:#f0a8bd}
+/* problemas / gestão */
+.problems{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line)}
+.problem{padding:34px 34px 4px 0;border-right:1px solid var(--line)}
+.problem:not(:first-child){padding-left:34px}
+.problem:last-child{border-right:0;padding-right:0}
+.problem .ic{font-size:24px;margin-bottom:18px;line-height:1}
+.problem h3{font-size:20px;letter-spacing:-.02em;margin-bottom:10px}
+.problem p{font-size:15.5px;line-height:1.65;color:var(--muted)}
+/* CTA */
+.cta-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:clamp(36px,6vw,80px);align-items:center}
+.contact-card{border:1px solid rgba(255,255,255,.16);border-radius:3px;padding:clamp(28px,4vw,44px)}
+.contact-card .label{font-size:13px;color:#a79faa;margin-top:30px}
+.contact-card .value{font-size:clamp(20px,2.2vw,28px);font-weight:600;margin:6px 0 24px;line-height:1.2}
+/* rodapé */
+.footer{background:var(--ink);color:#c8c0cc;padding:40px 0}
+.footer .wrap{display:flex;justify-content:space-between;gap:24px;align-items:center;flex-wrap:wrap}
+.footer small{font-size:12px;color:#8a8290;max-width:56ch;line-height:1.6}
+@media(prefers-reduced-motion:no-preference){
+.hero-copy,.hero-visual{animation:rise .6s cubic-bezier(.2,.7,.2,1) both}
+.hero-visual{animation-delay:.08s}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+}
+@media(max-width:900px){
+.hero-nav{display:none}
+.hero-bar{padding:20px 0}
+.hero-grid{grid-template-columns:1fr;padding-top:20px}
+.hero-visual{order:-1;margin-top:4px}
+.split,.split.wide,.split.narrow,.split-head{grid-template-columns:1fr}
+.split-head .h2{max-width:none}
+.visual{order:-1}
+.problems{grid-template-columns:1fr;border-top:0}
+.problem{padding:26px 0;border-right:0;border-top:1px solid var(--line)}
+.problem:not(:first-child){padding-left:0}
+.cta-grid{grid-template-columns:1fr}
+.day-board-track{grid-template-columns:repeat(5,minmax(150px,1fr));overflow-x:auto;padding-bottom:4px}
+}
+@media(max-width:600px){
+.wrap{width:min(var(--max),100% - 32px)}
+.btn{width:100%}
+.hero-actions{flex-direction:column;align-items:stretch}
+.hero-tag{display:none}
+.visual .fone{width:min(280px,100%)}
+.hero-visual .fone{width:min(280px,100%)}
+.hero-visual .fone .tela{height:auto;min-height:560px}
+.day-board-top{flex-direction:column;gap:4px}
+}
+@media(max-width:760px){
+/* painéis ilustrativos ficam legíveis com rolagem horizontal no celular */
+.wide-shot,.shots>div{overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:6px}
+.wide-shot .janela,.shots .janela{min-width:680px}
+}
+@media(prefers-reduced-motion:reduce){
+*{scroll-behavior:auto!important;transition:none!important;animation:none!important}
+}
+@media print{
+@page{size:A4;margin:12mm}
+body{background:#fff}
+.hero-nav,.hero-actions,.footer,.hero-day{display:none!important}
+.section,.hero,.footer{break-inside:avoid}
+.section{padding:14mm 0}
+}
+"""
+
 _LOGOS = pathlib.Path(__file__).resolve().parents[2] / "temhorario"  # docs/temhorario (logo oficial)
 
 
@@ -101,6 +250,30 @@ def logo(tam=34, texto=True, cor_texto="var(--text)"):
     claro = str(cor_texto).lower() in ("#fff", "#ffffff", "white")
     arq = "temhorario-logo-negativo.svg" if claro else "temhorario-logo.svg"
     return f'<img class="marca" src="{_img_svg(arq)}" alt="TemHorario" style="height:{tam}px;width:auto">'
+
+
+def link_whatsapp(contato: str) -> str:
+    """Transforma 'WhatsApp (16) 99112-2235' em um link wa.me (com o 55 do Brasil)."""
+    digitos = "".join(c for c in contato if c.isdigit())
+    if len(digitos) < 10:
+        return "#contato"
+    if not digitos.startswith("55"):
+        digitos = "55" + digitos
+    return f"https://wa.me/{digitos}"
+
+
+def dia_board():
+    """Faixa ilustrativa do dia da clínica: dá ao hero o motivo visual de agenda."""
+    return """<div class="wrap day-board">
+<div class="day-board-top"><b>Hoje na clínica</b><span>quinta, 27 de novembro</span></div>
+<div class="day-board-track">
+<div class="slot"><span class="t">08:00</span><div class="appt ok"><b>Mariana Costa</b><small>Limpeza · Dra. Ana</small></div></div>
+<div class="slot"><span class="t">09:00</span><div class="appt ok"><b>Pedro Alves</b><small>Avaliação · Dr. Caio</small></div></div>
+<div class="slot now"><span class="t">10:30</span><div class="appt now"><b>Juliana Prado</b><small>Limpeza · Dra. Ana</small></div></div>
+<div class="slot"><span class="t">11:30</span><div class="appt wait"><b>Camila R.</b><small>Implante · Dr. Caio</small></div></div>
+<div class="slot"><span class="t">14:00</span><div class="appt wait"><b>Bruno T.</b><small>Retorno · Dra. Ana</small></div></div>
+</div>
+</div>"""
 
 
 def _chat(bolhas):
