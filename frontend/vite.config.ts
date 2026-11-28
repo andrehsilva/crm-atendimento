@@ -11,6 +11,8 @@ export default defineConfig({
       '/api': 'http://localhost:8000',
       '/health': 'http://localhost:8000',
       '/site': 'http://localhost:8000', // Etapa 11: site de apresentação de cada clínica
+      '/apresentacao': 'http://localhost:8000',
+      '/venda': 'http://localhost:8000',
     },
   },
 })

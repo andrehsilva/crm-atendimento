@@ -30,9 +30,9 @@ def test_rotas_do_painel_e_da_api(tmp_path):
     assert "painel" in c.get("/agenda").text  # rota da tela abre o index.html
     r = c.get("/assets/app-123.js")
     assert r.text == "console.log(1)" and "immutable" in r.headers["cache-control"]
-    r = c.get("/api/nao-existe")
-    assert r.status_code == 404 and r.json() == {"detail": "Not Found"}
-    assert c.get("/webhooks/x").status_code == 404
+    for rota in ("/api/nao-existe", "/webhooks/x", "/apresentacao", "/venda"):
+        r = c.get(rota)
+        assert r.status_code == 404 and r.json() == {"detail": "Not Found"}
 
 
 def test_nao_sai_da_pasta(tmp_path):

@@ -15,16 +15,14 @@
 		-Server
 	}
 
-	# API, webhooks e saúde → backend. flush_interval -1: o tempo real (SSE) chega na hora.
-	# /site/* = site de apresentação de cada clínica (Etapa 11)
-	@backend path /api/* /webhooks/* /health /site/*
+	# API, webhooks, saúde, sites públicos e materiais passam pelo backend; o painel SPA não os captura.
+	@backend path /api/* /webhooks/* /health /site/* /apresentacao /apresentacao/ /venda /venda/
 	handle @backend {
 		# BACKEND_ENDERECO: no Easypanel é "<projeto>_backend:8000"; no docker compose fica o padrão
 		reverse_proxy {$BACKEND_ENDERECO:backend:8000} {
 			flush_interval -1
 		}
 	}
-
 	# Arquivos do painel com nome versionado: cache longo
 	@assets path /assets/*
 	header @assets Cache-Control "public, max-age=31536000, immutable"

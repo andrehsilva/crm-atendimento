@@ -14,7 +14,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.middleware.gzip import GZipMiddleware
 
-DA_API = ("api/", "webhooks/", "site/", "health")
+DA_API = ("api/", "webhooks/", "site/", "health", "apresentacao", "venda")
 
 CABECALHOS = {
     "Strict-Transport-Security": "max-age=31536000; includeSubDomains",

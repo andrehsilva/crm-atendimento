@@ -77,6 +77,24 @@ def test_site_nao_mostra_dado_de_paciente(cliente, conn, clinica):  # noqa: F811
     r = TestClient(app).get(f"/site/{_slug(conn, clinica)}")
     assert "Paciente Secreto" not in r.text and "955558888" not in r.text
 
+def test_materiais_de_apresentacao_e_venda_sao_publicos(cliente):
+    anon = TestClient(app)
+    for rota, titulo in (
+        ("/apresentacao", "TemHorario · Apresentação"),
+        ("/venda", "TemHorario · Material de venda"),
+    ):
+        r = anon.get(rota)
+        assert r.status_code == 200
+        assert r.headers["content-type"].startswith("text/html")
+        assert titulo in r.text
+        assert r.headers["cache-control"] == "no-cache"
+
+
+def test_materiais_publicos_nao_caem_no_painel_spa():
+    anon = TestClient(app)
+    assert "TemHorario · Apresentação" in anon.get("/apresentacao/").text
+    assert "TemHorario · Material de venda" in anon.get("/venda/").text
+
 
 def test_publicar_so_admin_e_so_com_primeiros_passos(cliente, conn, clinica):  # noqa: F811
     rec, adm = _usuario(conn, clinic_id=clinica.id), _usuario(conn, clinic_id=clinica.id, papel="clinic_admin")

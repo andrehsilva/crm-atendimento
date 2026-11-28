@@ -1,10 +1,12 @@
-"""Site de apresentação (Etapa 11A).
+"""Rotas públicas do site das clínicas e materiais de apresentação/venda do TemHorario.
 
-- Público: GET /site/{slug} (HTML) e /site/{slug}/logo. Só mostra site PUBLICADO de clínica ativa.
-- Painel: situação, layout, publicar e prévia em /api/clinics/{id}/site. Mudar e publicar: só o admin da clínica.
+- HTML público do produto: /apresentacao e /venda.
+- Site das clínicas: /site/{slug} (só publicado e clínica ativa).
+- Painel administrativo: /api/clinics/{clinic_id}/site (protegido por acesso).
 """
 
 from html import escape
+from pathlib import Path
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
@@ -21,6 +23,14 @@ from app.site import montagem
 
 publico = APIRouter(tags=["site público"])
 painel = APIRouter(prefix="/api/clinics/{clinic_id}/site", tags=["site"], dependencies=[Depends(acesso)])
+MATERIAIS = Path(__file__).resolve().parents[3] / "docs" / "divulgacao"
+
+
+CABECALHOS_MATERIAL = {
+    "Content-Security-Policy": "default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src https://fonts.gstatic.com; connect-src https://fonts.googleapis.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+}
 
 CABECALHOS = {"Content-Security-Policy": montagem.CSP, "X-Content-Type-Options": "nosniff",
               "Referrer-Policy": "strict-origin-when-cross-origin"}
@@ -38,6 +48,27 @@ def _site(conn, clinic_id: UUID) -> tuple[str, bool]:
 # ---------------------------------------------------------------------------
 # Público
 # ---------------------------------------------------------------------------
+@publico.get("/apresentacao", response_class=HTMLResponse, include_in_schema=False)
+def apresentacao():
+    return _material("TemHorario-Apresentacao.html")
+
+
+@publico.get("/venda", response_class=HTMLResponse, include_in_schema=False)
+def venda():
+    return _material("TemHorario-Venda.html")
+
+
+def _material(nome: str) -> FileResponse:
+    arquivo = MATERIAIS / nome
+    if not arquivo.is_file() or not arquivo.resolve().is_relative_to(MATERIAIS):
+        return Response(status_code=404)
+    return FileResponse(
+        arquivo,
+        media_type="text/html",
+        headers={**CABECALHOS_MATERIAL, "Cache-Control": "no-cache", "Content-Disposition": "inline"},
+    )
+
+
 def _clinica_publicada(conn, slug: str) -> tuple[UUID, str] | None:
     r = conn.execute(
         """select c.id, s.template from clinics c join clinic_sites s on s.clinic_id = c.id
