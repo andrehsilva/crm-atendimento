@@ -15,13 +15,20 @@
 		-Server
 	}
 
-	# API, webhooks, saúde, sites públicos e materiais passam pelo backend; o painel SPA não os captura.
-	@backend path /api/* /webhooks/* /health /site/* /apresentacao /apresentacao/ /venda /venda/
+	# API, webhooks, saúde e sites das clínicas vão ao backend.
+	@backend path /api/* /webhooks/* /health /site/*
 	handle @backend {
 		# BACKEND_ENDERECO: no Easypanel é "<projeto>_backend:8000"; no docker compose fica o padrão
 		reverse_proxy {$BACKEND_ENDERECO:backend:8000} {
 			flush_interval -1
 		}
+	}
+	# Páginas estáticas de apresentação do TemHorario. O build garante os arquivos em /srv.
+	@materiais path /apresentacao /apresentacao/ /venda /venda/
+	handle @materiais {
+		root * /srv
+		try_files {path} {path}/
+		file_server
 	}
 	# Arquivos do painel com nome versionado: cache longo
 	@assets path /assets/*

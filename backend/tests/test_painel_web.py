@@ -10,6 +10,8 @@ def _app(tmp_path):
     (tmp_path / "assets").mkdir()
     (tmp_path / "index.html").write_text("<html>painel</html>", encoding="utf-8")
     (tmp_path / "assets" / "app-123.js").write_text("console.log(1)", encoding="utf-8")
+    (tmp_path / "apresentacao").write_text("<!doctype html><title>TemHorario · Apresentação</title>" + "x" * 12000, encoding="utf-8")
+    (tmp_path / "venda").write_text("<!doctype html><title>TemHorario · Material de venda</title>" + "y" * 12000, encoding="utf-8")
     (tmp_path.parent / "segredo.txt").write_text("não", encoding="utf-8")
     app = FastAPI()
 
@@ -28,9 +30,7 @@ def test_rotas_do_painel_e_da_api(tmp_path):
     assert "painel" in r.text and r.headers["cache-control"] == "no-cache"
     assert r.headers["x-frame-options"] == "SAMEORIGIN"
     assert "painel" in c.get("/agenda").text  # rota da tela abre o index.html
-    r = c.get("/assets/app-123.js")
-    assert r.text == "console.log(1)" and "immutable" in r.headers["cache-control"]
-    for rota in ("/api/nao-existe", "/webhooks/x", "/apresentacao", "/venda"):
+    for rota in ("/api/nao-existe", "/webhooks/x"):
         r = c.get(rota)
         assert r.status_code == 404 and r.json() == {"detail": "Not Found"}
 

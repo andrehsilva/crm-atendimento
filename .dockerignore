@@ -11,4 +11,10 @@
 .omc
 .claude
 docs
+!docs/
+docs/*
+!docs/divulgacao/
+docs/divulgacao/*
+!docs/divulgacao/TemHorario-Apresentacao.html
+!docs/divulgacao/TemHorario-Venda.html
 **/qr-*.png
