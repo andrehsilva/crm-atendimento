@@ -29,8 +29,8 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY backend/app ./app
 COPY backend/scripts ./scripts
 COPY supabase /app/supabase
-COPY docs/divulgacao/TemHorario-Apresentacao.html /app/backend/docs/divulgacao/TemHorario-Apresentacao.html
-COPY docs/divulgacao/TemHorario-Venda.html /app/backend/docs/divulgacao/TemHorario-Venda.html
+COPY docs/divulgacao/TemHorario-Apresentacao.html /app/docs/divulgacao/TemHorario-Apresentacao.html
+COPY docs/divulgacao/TemHorario-Venda.html /app/docs/divulgacao/TemHorario-Venda.html
 COPY --from=painel /web/dist /app/frontend/dist
 
 RUN useradd --system --uid 10001 --home /app isis && chown -R isis /app

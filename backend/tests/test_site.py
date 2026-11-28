@@ -86,6 +86,8 @@ def test_materiais_de_apresentacao_e_venda_sao_publicos(cliente):
         r = anon.get(rota)
         assert r.status_code == 200
         assert r.headers["content-type"].startswith("text/html")
+        assert "<!doctype html>" in r.text.lower()
+        assert len(r.text) > 10000
         assert titulo in r.text
         assert r.headers["cache-control"] == "no-cache"
 
