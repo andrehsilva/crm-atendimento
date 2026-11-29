@@ -215,9 +215,11 @@ def mover_card(clinic_id: UUID, patient_id: UUID, body: MudancaEtapa, conn: Conn
 @router.get("/clinics/{clinic_id}/patients", summary="Pacientes e contatos")
 def pacientes(clinic_id: UUID, busca: str | None = None, arquivados: bool = False, blacklist: bool = False,
               conn: Conn = Depends(get_conn)):
-    servico.carregar_clinica(conn, clinic_id)
+    clinica = servico.carregar_clinica(conn, clinic_id)
+    agora = relogio.agora()
+    meses = int(automacoes.config(clinica["settings"])["retorno_meses"] or 6)
     sql = """select p.id, p.name, p.phone, p.birth_date, p.origin, p.crm_stage, p.created_at, p.drive_url,
-                    p.convenio, p.insurance_id, p.archived_at as arquivado_em, p.ia_bloqueada,
+                    p.convenio, p.insurance_id, p.archived_at as arquivado_em, p.ia_bloqueada, p.optout_disparos,
                     exists(select 1 from appointments a where a.patient_id = p.id) as tem_consultas,
                     (select count(*) from patient_notes n where n.patient_id = p.id) as notas,
                     pr.name as dentista_referencia,
@@ -231,11 +233,98 @@ def pacientes(clinic_id: UUID, busca: str | None = None, arquivados: bool = Fals
     sql += " and p.archived_at is not null" if arquivados else " and p.archived_at is null"
     if blacklist:
         sql += " and p.ia_bloqueada"
-    params: list = [relogio.agora(), clinic_id]
+    params: list = [agora, clinic_id]
     if busca:
         sql += " and (p.name ilike %s or p.phone like %s)"
         params += [f"%{busca}%", f"%{''.join(ch for ch in busca if ch.isdigit()) or busca}%"]
-    return _com_tags(conn, clinic_id, _cur(conn).execute(sql + " order by p.name nulls last limit 500", params).fetchall())
+    linhas = _com_tags(conn, clinic_id, _cur(conn).execute(sql + " order by p.name nulls last limit 500", params).fetchall())
+    for x in linhas:
+        calc = automacoes.calcular_retorno(
+            x["ultima_consulta"], x["proxima_consulta"], agora=agora, tz=clinica["tz"],
+            meses=meses, optout=bool(x.pop("optout_disparos", False)),
+        )
+        x["retorno_em"] = calc["data_retorno"]
+        x["retorno_vencido"] = calc["pode_disparar"]
+    return linhas
+
+
+def _dados_retorno_paciente(conn, clinica: dict, patient_id: UUID):
+    agora = relogio.agora()
+    p = _cur(conn).execute(
+        "select id, name, phone, optout_disparos from patients where clinic_id = %s and id = %s",
+        (clinica["id"], patient_id),
+    ).fetchone()
+    if not p:
+        raise AgendaError("DADOS_INVALIDOS", "Paciente não encontrado.")
+    consultas = _cur(conn).execute(
+        """select a.id, a.starts_at, a.ends_at, a.status, a.cancel_reason,
+                  s.name as procedimento, pr.name as profissional
+           from appointments a
+           join services s on s.id = a.service_id
+           join professionals pr on pr.id = a.professional_id
+           where a.clinic_id = %s and a.patient_id = %s
+           order by a.starts_at desc""",
+        (clinica["id"], patient_id),
+    ).fetchall()
+    ultima = next((c["starts_at"] for c in consultas if c["status"] == "realizada"), None)
+    futuras = [c["starts_at"] for c in consultas if c["status"] in ("agendada", "confirmada") and c["starts_at"] > agora]
+    proxima = min(futuras) if futuras else None
+    cfg = automacoes.config(clinica["settings"])
+    meses = int(cfg["retorno_meses"] or 6)
+    calc = automacoes.calcular_retorno(
+        ultima, proxima, agora=agora, tz=clinica["tz"], meses=meses, optout=bool(p["optout_disparos"]),
+    )
+    return p, consultas, cfg, calc, agora
+
+
+@router.get("/clinics/{clinic_id}/patients/{patient_id}/historico-retorno", summary="Datas do cliente e cálculo de retorno (6 meses)")
+def historico_retorno(clinic_id: UUID, patient_id: UUID, conn: Conn = Depends(get_conn)):
+    clinica = servico.carregar_clinica(conn, clinic_id)
+    p, consultas, cfg, calc, _ = _dados_retorno_paciente(conn, clinica, patient_id)
+    ultimo = _cur(conn).execute(
+        """select id, status, scheduled_for, sent_at, created_at from outbound_messages
+           where clinic_id = %s and patient_id = %s and kind = 'retorno'
+           order by created_at desc limit 1""",
+        (clinic_id, patient_id),
+    ).fetchone()
+    return {
+        **calc,
+        "optout_disparos": bool(p["optout_disparos"]),
+        "mensagem_sugerida": automacoes.montar(cfg["retorno_texto"], p["name"], clinica["name"]),
+        "ultimo_retorno": (
+            {"id": ultimo["id"], "status": ultimo["status"], "quando": ultimo["sent_at"] or ultimo["scheduled_for"]}
+            if ultimo else None
+        ),
+        "consultas": consultas,
+    }
+
+
+class DisparoRetorno(BaseModel):
+    texto: str | None = Field(None, min_length=1, max_length=1000)
+
+
+@router.post("/clinics/{clinic_id}/patients/{patient_id}/retorno", status_code=201, summary="Disparar mensagem chamando o cliente para voltar")
+def disparar_retorno(clinic_id: UUID, patient_id: UUID, body: DisparoRetorno | None = None, conn: Conn = Depends(get_conn)):
+    clinica = servico.carregar_clinica(conn, clinic_id)
+    p, _, cfg, calc, agora = _dados_retorno_paciente(conn, clinica, patient_id)
+    if p["optout_disparos"]:
+        raise AgendaError("STATUS_INVALIDO", "Este contato pediu para não receber mensagens de disparo (PARAR).")
+    if not calc["ultima_consulta"]:
+        raise AgendaError("STATUS_INVALIDO", "Este contato ainda não tem atendimento realizado para calcular o retorno.")
+    if not calc["passou_retorno"]:
+        raise AgendaError("STATUS_INVALIDO", f"Ainda não completou {calc['retorno_meses']} meses desde o último atendimento.")
+    if calc["proxima_consulta"]:
+        raise AgendaError("STATUS_INVALIDO", "Este contato já tem atendimento futuro marcado.")
+    texto = (body.texto.strip() if body and body.texto and body.texto.strip() else automacoes.montar(cfg["retorno_texto"], p["name"], clinica["name"]))
+    o = _cur(conn).execute(
+        """insert into outbound_messages (clinic_id, patient_id, kind, body, scheduled_for)
+           values (%s, %s, 'retorno', %s, %s)
+           returning id, kind, status, scheduled_for, body""",
+        (clinic_id, patient_id, texto, agora),
+    ).fetchone()
+    avisar(conn, clinic_id, "mensagens")
+    avisar(conn, clinic_id, "crm", patient_id)
+    return o
 
 
 class EdicaoPaciente(BaseModel):

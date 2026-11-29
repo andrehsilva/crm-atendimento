@@ -197,10 +197,36 @@ export type Paciente = {
   dentista_referencia: string | null
   ultima_consulta: string | null
   proxima_consulta: string | null
+  retorno_em: string | null
+  retorno_vencido: boolean
   foto_versao: number | null
   tags: TagCliente[]
   convenio: 'particular' | 'convenio' | null
   insurance_id: string | null
+}
+
+/** Issue #3: histórico de datas do cliente e cálculo de retorno (6 meses). */
+export type HistoricoRetorno = {
+  retorno_meses: number
+  ultima_consulta: string | null
+  proxima_consulta: string | null
+  data_retorno: string | null
+  dias_desde_ultima: number | null
+  dias_para_retorno: number | null
+  passou_retorno: boolean
+  pode_disparar: boolean
+  optout_disparos: boolean
+  mensagem_sugerida: string
+  ultimo_retorno: { id: string; status: string; quando: string } | null
+  consultas: {
+    id: string
+    starts_at: string
+    ends_at: string
+    status: StatusConsulta
+    cancel_reason: string | null
+    procedimento: string
+    profissional: string
+  }[]
 }
 
 /** Etapa 9C: histórico de observações do cliente e pasta do Drive */

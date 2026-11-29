@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { BotOff, FolderOpen, NotebookPen, Pencil, Search, Stethoscope, Users } from 'lucide-react'
+import { BotOff, CalendarClock, FolderOpen, NotebookPen, Pencil, Search, Stethoscope, Users } from 'lucide-react'
 import { api, type ConveniosClinica, type Etapa, type Paciente } from '../lib/api'
 import { useClinica } from '../lib/clinica'
 import { dataCurta, telefone } from '../lib/formato'
@@ -11,6 +11,7 @@ import { PainelTratamentos, Tags } from '../components/Tratamentos'
 import { useTermos } from '../lib/termos'
 import { EnviarImagem, Retrato } from '../components/Imagem'
 import { ModalObservacoes } from '../components/ModalObservacoes'
+import { ModalRetorno } from '../components/ModalRetorno'
 import { AcoesArquivo } from '../components/ArquivarContato'
 import { useCelular } from '../lib/celular'
 
@@ -36,6 +37,7 @@ export function Clientes() {
   const [editando, setEditando] = useState<Paciente | null>(null)
   const [notas, setNotas] = useState<Paciente | null>(null)
   const [tratando, setTratando] = useState<Paciente | null>(null)
+  const [retorno, setRetorno] = useState<Paciente | null>(null)
   const [bloqueandoNovo, setBloqueandoNovo] = useState(false)
   const [tag, setTag] = useState('') // filtro por tag automática (D90)
 
@@ -83,8 +85,10 @@ export function Clientes() {
           onAlternarBlacklist={(p) => alternarBlacklist.mutate(p)}
           alternando={alternarBlacklist.isPending}
           onNovoBloqueio={() => setBloqueandoNovo(true)}
+          onRetorno={setRetorno}
         />
         <ModalBloquearNumero aberto={bloqueandoNovo} onFechar={() => setBloqueandoNovo(false)} />
+        <ModalRetorno paciente={retorno} onFechar={() => setRetorno(null)} />
       </>
     )
   }
@@ -182,6 +186,20 @@ export function Clientes() {
                           </button>
                           <button
                             type="button"
+                            title={p.retorno_vencido ? 'Passou de 6 meses — ver datas e chamar para voltar' : 'Datas e retorno de 6 meses'}
+                            aria-label={`Datas e retorno de 6 meses de ${p.name ?? telefone(p.phone)}`}
+                            onClick={() => setRetorno(p)}
+                            className={`relative ${p.retorno_vencido
+                              ? `${ACAO} !border-[#9a6a0c]/40 !bg-[#fcf1dc] !text-[#9a6a0c] dark:!bg-[#43341a] dark:!text-[#f0c86e]`
+                              : ACAO}`}
+                          >
+                            <CalendarClock className="size-[18px]" strokeWidth={1.75} />
+                            {p.retorno_vencido && (
+                              <span className="absolute -right-1 -top-1 size-2.5 rounded-full bg-amber-500 ring-2 ring-surface" aria-hidden />
+                            )}
+                          </button>
+                          <button
+                            type="button"
                             disabled={alternarBlacklist.isPending}
                             title={p.ia_bloqueada ? 'Remover da blacklist da IA' : `Colocar na blacklist da IA (${clinica.nome_assistente} não responde)`}
                             aria-label={p.ia_bloqueada ? `Remover ${p.name ?? telefone(p.phone)} da blacklist da IA` : `Colocar ${p.name ?? telefone(p.phone)} na blacklist da IA`}
@@ -210,6 +228,7 @@ export function Clientes() {
       </div>
       <ModalEditar paciente={editando} onFechar={() => setEditando(null)} />
       <ModalBloquearNumero aberto={bloqueandoNovo} onFechar={() => setBloqueandoNovo(false)} />
+      <ModalRetorno paciente={retorno} onFechar={() => setRetorno(null)} />
       <ModalObservacoes paciente={notas} onFechar={() => setNotas(null)} />
       <Modal titulo={`Tratamentos · ${tratando?.name ?? ''}`} aberto={!!tratando} onFechar={() => setTratando(null)} largura="max-w-2xl">
         {tratando && <PainelTratamentos pacienteId={tratando.id} />}
@@ -358,7 +377,7 @@ function ModalBloquearNumero({ aberto, onFechar }: { aberto: boolean; onFechar: 
 
 /** Etapa 33: Clientes no celular — nome, telefone, blacklist da IA e botão para registrar comentário. */
 function ClientesCelular({
-  lista, carregando, busca, onBusca, soBlacklist, onSoBlacklist, onAlternarBlacklist, alternando, onNovoBloqueio,
+  lista, carregando, busca, onBusca, soBlacklist, onSoBlacklist, onAlternarBlacklist, alternando, onNovoBloqueio, onRetorno,
 }: {
   lista: Paciente[]
   carregando: boolean
@@ -369,6 +388,7 @@ function ClientesCelular({
   onAlternarBlacklist: (p: Paciente) => void
   alternando: boolean
   onNovoBloqueio: () => void
+  onRetorno: (p: Paciente) => void
 }) {
   const pal = useTermos()
   const [comentando, setComentando] = useState<Paciente | null>(null)
@@ -397,6 +417,21 @@ function ClientesCelular({
               <div className="text-sm text-muted">{telefone(p.phone)}</div>
               {p.ia_bloqueada && <Selo cor="vermelho" className="mt-1"><BotOff className="size-3" />Blacklist da IA</Selo>}
             </div>
+            <button
+              type="button"
+              onClick={() => onRetorno(p)}
+              aria-label={`Datas e retorno de 6 meses de ${p.name ?? telefone(p.phone)}`}
+              className={`relative grid size-9 shrink-0 place-items-center rounded-xl border ${
+                p.retorno_vencido
+                  ? 'border-[#9a6a0c]/40 bg-[#fcf1dc] text-[#9a6a0c] dark:bg-[#43341a] dark:text-[#f0c86e]'
+                  : 'border-line text-muted active:bg-surface-muted'
+              }`}
+            >
+              <CalendarClock className="size-4" />
+              {p.retorno_vencido && (
+                <span className="absolute -right-1 -top-1 size-2 rounded-full bg-amber-500 ring-2 ring-surface" aria-hidden />
+              )}
+            </button>
             <button
               type="button"
               disabled={alternando}

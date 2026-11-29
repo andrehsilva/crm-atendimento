@@ -4,7 +4,8 @@ Os dois começam desligados (o administrador liga). Ninguém recebe duas vezes a
 da fila garante uma pós-consulta por atendimento e no máximo 2 convites de retorno por ciclo (desde a última visita).
 """
 
-from datetime import datetime, timedelta
+import calendar
+from datetime import date, datetime, timedelta
 
 from app.eventos import avisar
 from app.mensagens import regras as R
@@ -36,6 +37,53 @@ def config(settings: dict | None) -> dict:
 def montar(texto: str, nome: str | None, clinica: str, procedimento: str = "") -> str:
     return (texto.replace("{nome}", primeiro_nome(nome)).replace("{clinica}", clinica)
             .replace("{procedimento}", procedimento))
+
+
+def somar_meses(d: date, meses: int) -> date:
+    """Soma `meses` corridos mantendo o último dia válido do mês (ex.: 31/08 + 6m = 28/02)."""
+    total = d.month - 1 + meses
+    ano = d.year + total // 12
+    mes = total % 12 + 1
+    return date(ano, mes, min(d.day, calendar.monthrange(ano, mes)[1]))
+
+
+def calcular_retorno(
+    ultima_consulta: datetime | None,
+    proxima_consulta: datetime | None,
+    *,
+    agora: datetime,
+    tz,
+    meses: int = 6,
+    optout: bool = False,
+) -> dict:
+    """Issue #3: calcula a data de retorno (+6 meses da última consulta realizada) e se já pode disparar."""
+    hoje = agora.astimezone(tz).date()
+    if ultima_consulta is None:
+        return {
+            "retorno_meses": meses,
+            "ultima_consulta": None,
+            "proxima_consulta": proxima_consulta,
+            "data_retorno": None,
+            "dias_desde_ultima": None,
+            "dias_para_retorno": None,
+            "passou_retorno": False,
+            "pode_disparar": False,
+        }
+    ultima_dia = ultima_consulta.astimezone(tz).date()
+    data_retorno = somar_meses(ultima_dia, meses)
+    dias_desde = (hoje - ultima_dia).days
+    dias_para = (data_retorno - hoje).days
+    passou = dias_para <= 0
+    return {
+        "retorno_meses": meses,
+        "ultima_consulta": ultima_consulta,
+        "proxima_consulta": proxima_consulta,
+        "data_retorno": data_retorno.isoformat(),
+        "dias_desde_ultima": dias_desde,
+        "dias_para_retorno": dias_para,
+        "passou_retorno": passou,
+        "pode_disparar": passou and proxima_consulta is None and not optout,
+    }
 
 
 def agendar_pos_consulta(conn, clinica: dict, consulta: dict) -> bool:
