@@ -49,16 +49,17 @@ export function AgendaSemana({
   compacta?: boolean
   onVazio?: (dia: string, hora: string, professionalId?: string) => void
   onConsulta?: (c: Consulta) => void
-  /** Vindo do sino: abre neste dia e, se der, já com a consulta aberta. */
-  ir?: { dia: string; consultaId: string | null }
+  /** Sino (?consulta=) abre o dia e a consulta; CRM (?destaque=) abre na data e destaca o card. */
+  ir?: { dia: string; consultaId: string | null; destaqueId?: string | null }
   onIrFeito?: () => void
 }) {
   const { clinica, cadastros } = useClinica()
   const pal = useTermos()
   const tz = clinica.timezone
   const hoje = hojeYmd(tz)
-  const [modo, setModoBruto] = useState<Modo>(modoInicial)
-  const [dia, setDia] = useState(hoje)
+  const [modo, setModoBruto] = useState<Modo>(() => (ir?.consultaId ? 'dia' : modoInicial()))
+  const [dia, setDia] = useState(() => ir?.dia ?? hoje)
+  const [destaque, setDestaque] = useState<string | null>(() => ir?.destaqueId ?? null)
   const [filtro, setFiltro] = useState<string>('todas')
   const [agora, setAgora] = useState(() => partes(new Date(), tz))
   const seletorData = useRef<HTMLInputElement>(null)
@@ -104,11 +105,14 @@ export function AgendaSemana({
     queryFn: () => api.get<Consulta[]>(`/clinics/${clinica.id}/appointments?de=${segunda}T00:00:00&ate=${somarDias(segunda, 7)}T00:00:00`),
   })
 
-  // Sino → "Ísis marcou…": vai para o dia (visão Dia, sem mudar a preferência salva) e abre a consulta
+  // Sino → "Ísis marcou…": vai para o dia (visão Dia, sem mudar a preferência salva) e abre a consulta.
+  // CRM → "Ver na agenda": vai para a data mantendo a visão escolhida e destaca a consulta.
   useEffect(() => {
     if (!ir) return
     setDia(ir.dia)
-    setModoBruto('dia')
+    setFiltro('todas')
+    if (ir.consultaId) setModoBruto('dia')
+    if (ir.destaqueId) setDestaque(ir.destaqueId)
   }, [ir])
   useEffect(() => {
     if (!ir || segunda !== segundaDaSemana(ir.dia) || !consultas.data || consultas.isFetching) return
@@ -116,6 +120,14 @@ export function AgendaSemana({
     if (c) onConsulta?.(c)
     onIrFeito?.() // achou ou não (ex.: cancelada não aparece), não tenta de novo
   }, [ir, segunda, consultas.data, consultas.isFetching, onConsulta, onIrFeito])
+  useEffect(() => {
+    if (!destaque || !consultas.data) return
+    const el = document.querySelector<HTMLElement>(`[data-consulta-alvo="${destaque}"]`)
+    if (!el) return
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    const t = setTimeout(() => setDestaque((atual) => (atual === destaque ? null : atual)), 4000)
+    return () => clearTimeout(t)
+  }, [destaque, consultas.data, modo])
 
   const profs = cadastros.profissionais
   const visiveis = (consultas.data ?? []).filter((c) => filtro === 'todas' || c.professional_id === filtro)
@@ -381,9 +393,12 @@ export function AgendaSemana({
                           e.dataTransfer.setData('text/plain', c.id)
                         } : undefined}
                         onDragEnd={() => { arrastando.current = null; setAlvo(null) }}
-                        onClick={(e) => { e.stopPropagation(); onConsulta?.(c) }}
+                        onClick={(e) => { e.stopPropagation(); if (destaque === c.id) setDestaque(null); onConsulta?.(c) }}
                         title={`${hora(c.starts_at, tz)} ${c.paciente} — ${c.procedimento} (${c.profissional})${arrastavel ? ' · arraste para mudar o horário' : ''}`}
-                        className={`absolute z-10 overflow-hidden rounded-lg px-1.5 py-0.5 text-left text-[11px] leading-tight shadow-sm transition hover:brightness-95 ${arrastavel ? 'cursor-grab active:cursor-grabbing' : ''} ${
+                        data-consulta-alvo={destaque === c.id ? c.id : undefined}
+                        className={`absolute overflow-hidden rounded-lg px-1.5 py-0.5 text-left text-[11px] leading-tight shadow-sm transition hover:brightness-95 ${
+                          destaque === c.id ? 'z-20 ring-2 ring-primary ring-offset-2 ring-offset-surface' : 'z-10'
+                        } ${arrastavel ? 'cursor-grab active:cursor-grabbing' : ''} ${
                           c.status === 'agendada' ? 'border-l-[3px] border-dashed' : 'border-l-[3px]'
                         } ${c.status === 'realizada' || c.status === 'faltou' || c.status === 'cancelada' ? 'opacity-60' : ''} ${c.status === 'cancelada' ? 'line-through' : ''}`}
                         style={{

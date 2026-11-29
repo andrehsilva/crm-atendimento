@@ -1,6 +1,7 @@
 import { useState, type DragEvent } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Bot, Copy, Hand, Inbox, User } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { Bot, CalendarDays, Copy, Hand, Inbox, MessageSquare, User } from 'lucide-react'
 import { api, type CardCrm, type Etapa } from '../lib/api'
 import { useClinica } from '../lib/clinica'
 import { dataHora, hojeYmd, horasDesde, partes, telefone, tempoParado } from '../lib/formato'
@@ -26,11 +27,13 @@ export function Crm() {
   const { clinica } = useClinica()
   const pal = useTermos()
   const aviso = useAviso()
+  const navegar = useNavigate()
   const [arrastando, setArrastando] = useState<CardCrm | null>(null)
   const [sobre, setSobre] = useState<Etapa | null>(null)
   const [previa, setPrevia] = useState<Previa | undefined>()
   const [cancelar, setCancelar] = useState<CardCrm | null>(null)
   const [aberto, setAberto] = useState<string | null>(null)
+  const [escolhendo, setEscolhendo] = useState<CardCrm | null>(null)
 
   const q = useQuery({ queryKey: ['kanban', clinica.id], queryFn: () => api.get<{ cards: CardCrm[] }>(`/clinics/${clinica.id}/kanban`) })
 
@@ -76,6 +79,38 @@ export function Crm() {
   const [movendo, setMovendo] = useState<CardCrm | null>(null)
   const modais = (
     <>
+      <Modal titulo={escolhendo ? (escolhendo.name ?? telefone(escolhendo.phone)) : ''} aberto={!!escolhendo} onFechar={() => setEscolhendo(null)}>
+        {escolhendo && (
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <button type="button" onClick={() => { const card = escolhendo; setEscolhendo(null); setAberto(card.id) }}
+              className="flex flex-1 items-start gap-3 rounded-2xl border border-line p-4 text-left transition hover:border-primary hover:bg-primary-soft/40 focus-visible:outline-2 focus-visible:outline-primary">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary"><MessageSquare className="size-5" /></span>
+              <span>
+                <b className="block">Ver detalhes</b>
+                <span className="mt-1 block text-sm text-muted">Conversa, tratamento e histórico do {pal.cliente}.</span>
+              </span>
+            </button>
+            <button type="button" disabled={!escolhendo.consulta_id || !escolhendo.proxima_consulta}
+              onClick={() => {
+                if (!escolhendo.proxima_consulta || !escolhendo.consulta_id) return
+                const dia = partes(escolhendo.proxima_consulta, clinica.timezone).ymd
+                setEscolhendo(null)
+                navegar(`/agenda?dia=${dia}&destaque=${escolhendo.consulta_id}`)
+              }}
+              className="flex flex-1 items-start gap-3 rounded-2xl border border-line p-4 text-left transition hover:border-primary hover:bg-primary-soft/40 focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-line disabled:hover:bg-transparent">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary"><CalendarDays className="size-5" /></span>
+              <span>
+                <b className="block">Ver na agenda</b>
+                <span className="mt-1 block text-sm text-muted">
+                  {escolhendo.proxima_consulta
+                    ? `Abrir a agenda em ${dataHora(escolhendo.proxima_consulta, clinica.timezone)}${escolhendo.procedimento ? ` · ${escolhendo.procedimento}` : ''}.`
+                    : `Este ${pal.cliente} não tem ${pal.atendimento} futur${pal.o} marcad${pal.o}.`}
+                </span>
+              </span>
+            </button>
+          </div>
+        )}
+      </Modal>
       <ModalConversa card={cards.find((c) => c.id === aberto) ?? null} onFechar={() => setAberto(null)} />
       <ModalNovaConsulta aberto={!!previa} previa={previa} onFechar={() => setPrevia(undefined)} />
       <Modal titulo={`Cancelar ${pal.atendimento}?`} aberto={!!cancelar} onFechar={() => setCancelar(null)}>
@@ -106,8 +141,10 @@ export function Crm() {
       </Modal>
     </>
   )
-
-  if (celular) return <><CrmCelular cards={cards} carregando={q.isLoading} onAbrir={setAberto} onMover={setMovendo} />{modais}</>
+  if (celular) return <><CrmCelular cards={cards} carregando={q.isLoading} onAbrir={(id) => {
+    const card = cards.find((x) => x.id === id)
+    if (card) setEscolhendo(card)
+  }} onMover={setMovendo} />{modais}</>
 
   return (
     <>
@@ -137,7 +174,7 @@ export function Crm() {
                 {doCol.map((c) => (
                   <CardLead key={c.id} card={c} cor={col.cor} titulo={col.titulo} tz={clinica.timezone}
                     onDragStart={() => setArrastando(c)} onDragEnd={() => { setArrastando(null); setSobre(null) }}
-                    onAbrir={() => setAberto(c.id)} />
+                    onAbrir={() => setEscolhendo(c)} />
                 ))}
               </div>
             </section>
@@ -157,7 +194,7 @@ function CardLead({ card, cor, titulo, tz, onDragStart, onDragEnd, onAbrir }: {
   const parado = horasDesde(card.last_activity_at) >= PARADO_ALERTA_H
   const dias = Math.floor(horasDesde(card.created_at) / 24)
   return (
-    <article draggable onDragStart={onDragStart} onDragEnd={onDragEnd} onClick={onAbrir} title="Clique para ver a conversa"
+    <article draggable onDragStart={onDragStart} onDragEnd={onDragEnd} onClick={onAbrir} title="Clique para ver detalhes ou abrir na agenda"
       className="cursor-grab rounded-2xl bg-surface p-4 shadow-sm ring-1 ring-line active:cursor-grabbing">
       <div className="mb-3 flex flex-col items-end gap-1.5">
         {card.atendimento_manual
@@ -193,7 +230,7 @@ function CardLead({ card, cor, titulo, tz, onDragStart, onDragEnd, onAbrir }: {
 }
 
 /** Etapa 33: CRM no celular — só o nome e o status de cada contato, filtro "Hoje" já ligado.
- *  Tocar no nome abre a conversa; tocar no status abre "Mover para…" (no lugar de arrastar). */
+ *  Tocar no nome abre as opções (detalhes ou agenda); tocar no status abre "Mover para…" (no lugar de arrastar). */
 function CrmCelular({ cards, carregando, onAbrir, onMover }: {
   cards: CardCrm[]; carregando: boolean; onAbrir: (id: string) => void; onMover: (c: CardCrm) => void
 }) {

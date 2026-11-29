@@ -15,12 +15,15 @@ export function Agenda() {
   const pal = useTermos()
   const [aberta, setAberta] = useState<Consulta | null>(null)
   const [previa, setPrevia] = useState<Previa | undefined>()
-  // ?dia=2026-11-24&consulta=<id> (vindo do sino)
+  // ?dia=2026-11-24&consulta=<id> (sino: abre a consulta) ou ?dia=2026-11-24&destaque=<id> (CRM: vai para a data e destaca)
   const [busca, setBusca] = useSearchParams()
   const diaPedido = busca.get('dia')
   const consultaPedida = busca.get('consulta')
-  const ir = useMemo(() => (diaPedido && /^\d{4}-\d{2}-\d{2}$/.test(diaPedido) ? { dia: diaPedido, consultaId: consultaPedida } : undefined),
-    [diaPedido, consultaPedida])
+  const destaquePedido = busca.get('destaque')
+  const ir = useMemo(() => {
+    if (!diaPedido || !/^\d{4}-\d{2}-\d{2}$/.test(diaPedido)) return undefined
+    return { dia: diaPedido, consultaId: consultaPedida, destaqueId: destaquePedido }
+  }, [diaPedido, consultaPedida, destaquePedido])
   const irFeito = useCallback(() => setBusca({}, { replace: true }), [setBusca])
   const celular = useCelular()
 

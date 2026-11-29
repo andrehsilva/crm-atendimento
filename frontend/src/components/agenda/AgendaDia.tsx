@@ -11,15 +11,16 @@ import { SeloStatus } from './status'
 
 export function AgendaDia({ onConsulta, ir, onIrFeito }: {
   onConsulta: (c: Consulta) => void
-  /** Vindo do sino: abre neste dia e, se der, já com a consulta aberta. */
-  ir?: { dia: string; consultaId: string | null }
+  /** Sino (?consulta=) abre o dia e a consulta; CRM (?destaque=) abre na data e destaca o card. */
+  ir?: { dia: string; consultaId: string | null; destaqueId?: string | null }
   onIrFeito?: () => void
 }) {
   const { clinica } = useClinica()
   const pal = useTermos()
   const tz = clinica.timezone
   const hoje = hojeYmd(tz)
-  const [dia, setDia] = useState(hoje)
+  const [dia, setDia] = useState(() => ir?.dia ?? hoje)
+  const [destaque, setDestaque] = useState<string | null>(() => ir?.destaqueId ?? null)
   const seletor = useRef<HTMLInputElement>(null)
   const segunda = segundaDaSemana(dia)
 
@@ -28,13 +29,25 @@ export function AgendaDia({ onConsulta, ir, onIrFeito }: {
     queryFn: () => api.get<Consulta[]>(`/clinics/${clinica.id}/appointments?de=${segunda}T00:00:00&ate=${somarDias(segunda, 7)}T00:00:00`),
   })
 
-  useEffect(() => { if (ir) setDia(ir.dia) }, [ir])
+  useEffect(() => {
+    if (!ir) return
+    setDia(ir.dia)
+    if (ir.destaqueId) setDestaque(ir.destaqueId)
+  }, [ir])
   useEffect(() => {
     if (!ir || segunda !== segundaDaSemana(ir.dia) || !q.data || q.isFetching) return
     const c = ir.consultaId ? q.data.find((x) => x.id === ir.consultaId) : undefined
     if (c) onConsulta(c)
     onIrFeito?.()
   }, [ir, segunda, q.data, q.isFetching, onConsulta, onIrFeito])
+  useEffect(() => {
+    if (!destaque || !q.data) return
+    const el = document.querySelector<HTMLElement>(`[data-consulta-alvo="${destaque}"]`)
+    if (!el) return
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    const t = setTimeout(() => setDestaque((atual) => (atual === destaque ? null : atual)), 4000)
+    return () => clearTimeout(t)
+  }, [destaque, q.data])
 
   const doDia = useMemo(
     () => (q.data ?? []).filter((c) => partes(c.starts_at, tz).ymd === dia).sort((a, b) => a.starts_at.localeCompare(b.starts_at)),
@@ -75,9 +88,11 @@ export function AgendaDia({ onConsulta, ir, onIrFeito }: {
       <ul className="flex flex-col gap-2">
         {doDia.map((c) => (
           <li key={c.id}>
-            <button type="button" onClick={() => onConsulta(c)}
-              className={`flex w-full items-stretch gap-3 rounded-2xl bg-surface p-3 text-left ring-1 ring-line active:bg-surface-muted ${
-                c.status === 'cancelada' ? 'opacity-60' : ''}`}>
+            <button type="button" data-consulta-alvo={destaque === c.id ? c.id : undefined}
+              onClick={() => { if (destaque === c.id) setDestaque(null); onConsulta(c) }}
+              className={`flex w-full items-stretch gap-3 rounded-2xl bg-surface p-3 text-left transition active:bg-surface-muted ${
+                destaque === c.id ? 'ring-2 ring-primary' : 'ring-1 ring-line'
+              } ${c.status === 'cancelada' ? 'opacity-60' : ''}`}>
               <div className="w-14 shrink-0 text-center leading-tight">
                 <div className="font-semibold">{hora(c.starts_at, tz)}</div>
                 <div className="text-xs text-muted">{hora(c.ends_at, tz)}</div>
