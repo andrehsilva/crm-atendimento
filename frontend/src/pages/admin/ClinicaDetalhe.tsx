@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, KeyRound, LogIn, PauseCircle, PlayCircle, UserPlus } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Clock, ExternalLink, Globe, KeyRound, LogIn, PauseCircle, PlayCircle, RefreshCw, ShieldCheck, UserPlus } from 'lucide-react'
 import { useAviso } from '../../components/Aviso'
 import { Botao, Campo, Entrada, Modal, Secao, Seletor, Selo } from '../../components/ui'
-import { api, type AdminClinica, type IaClinica, type UsuarioClinica } from '../../lib/api'
+import { api, type AdminClinica, type DominioSiteAdminInfo, type IaClinica, type UsuarioClinica, type VerificacaoDns } from '../../lib/api'
 import { nomePapel } from '../../lib/auth'
 import { escolherClinica } from '../../lib/clinicaGuardada'
 import { telefone } from '../../lib/formato'
@@ -156,7 +156,209 @@ function Dados({ c }: { c: AdminClinica }) {
         </div>
       </form>
     </Secao>
+    <DominioSiteAdmin clinicId={c.id} />
     </div>
+  )
+}
+
+function DominioSiteAdmin({ clinicId }: { clinicId: string }) {
+  const aviso = useAviso()
+  const qc = useQueryClient()
+  const chave = ['admin', 'dominio-site', clinicId]
+  const q = useQuery({
+    queryKey: chave,
+    queryFn: () => api.get<DominioSiteAdminInfo>(`/admin/clinicas/${clinicId}/dominio-site`),
+  })
+  const [modo, setModo] = useState<'padrao' | 'proprio'>('padrao')
+  const [dominio, setDominio] = useState('')
+  const [statusDns, setStatusDns] = useState<VerificacaoDns | null>(null)
+
+  useEffect(() => {
+    if (q.data) {
+      setModo(q.data.dominio_proprio ? 'proprio' : 'padrao')
+      setDominio(q.data.dominio_proprio ?? '')
+    }
+  }, [q.data])
+
+  const salvar = useMutation({
+    mutationFn: (valor: string | null) =>
+      api.put<DominioSiteAdminInfo>(`/admin/clinicas/${clinicId}/dominio-site`, { dominio: valor }),
+    onSuccess: (novo) => {
+      qc.setQueryData(chave, novo)
+      qc.invalidateQueries({ queryKey: ['admin', 'clinica', clinicId] })
+      qc.invalidateQueries({ queryKey: ['admin', 'clinicas'] })
+      qc.invalidateQueries({ queryKey: ['config', 'site', clinicId] })
+      setStatusDns(null)
+      aviso.ok(
+        novo.dominio_proprio
+          ? `Domínio próprio ${novo.dominio_proprio} salvo para a clínica.`
+          : 'Clínica configurada para usar apenas o endereço padrão da plataforma.',
+      )
+    },
+    onError: aviso.erro,
+  })
+
+  const verificar = useMutation({
+    mutationFn: () => api.get<VerificacaoDns>(`/admin/clinicas/${clinicId}/dominio-site/verificar`),
+    onSuccess: (res) => setStatusDns(res),
+    onError: aviso.erro,
+  })
+
+  if (!q.data) return null
+  const info = q.data
+  const dns = statusDns?.instrucoes ?? info.dns
+  const domLimpo = dominio.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/+$/, '')
+
+  return (
+    <Secao
+      titulo="Site: endereço padrão ou domínio próprio (DNS)"
+      icone={<Globe className="size-5" />}
+      acao={
+        <div className="flex items-center gap-2">
+          {info.publicado ? <Selo cor="verde">site publicado</Selo> : <Selo cor="ambar">site não publicado</Selo>}
+          {info.dominio_proprio ? <Selo cor="azul">DNS próprio</Selo> : <Selo>endereço padrão</Selo>}
+        </div>
+      }
+    >
+      <p className="mb-4 text-sm text-muted">
+        Escolha se o site desta clínica usa apenas o endereço padrão da plataforma ou um domínio próprio do cliente
+        (isolado estritamente para abrir <strong>somente o site</strong>).
+      </p>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label
+          className={`flex cursor-pointer flex-col gap-1 rounded-2xl border p-3.5 transition ${
+            modo === 'padrao' ? 'border-primary bg-primary-soft' : 'border-line hover:border-muted'
+          }`}
+        >
+          <span className="flex items-center gap-2 text-sm font-medium">
+            <input
+              type="radio"
+              name={`modo-dom-${clinicId}`}
+              checked={modo === 'padrao'}
+              onChange={() => setModo('padrao')}
+              className="size-4 accent-[var(--primary)]"
+            />
+            Endereço padrão
+          </span>
+          <a
+            href={info.url_padrao}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 break-all font-mono text-xs text-primary underline"
+          >
+            {info.url_padrao} <ExternalLink className="size-3 shrink-0" />
+          </a>
+        </label>
+
+        <label
+          className={`flex cursor-pointer flex-col gap-1 rounded-2xl border p-3.5 transition ${
+            modo === 'proprio' ? 'border-primary bg-primary-soft' : 'border-line hover:border-muted'
+          }`}
+        >
+          <span className="flex items-center gap-2 text-sm font-medium">
+            <input
+              type="radio"
+              name={`modo-dom-${clinicId}`}
+              checked={modo === 'proprio'}
+              onChange={() => setModo('proprio')}
+              className="size-4 accent-[var(--primary)]"
+            />
+            Domínio personalizado (cliente)
+          </span>
+          <span className="text-xs text-muted">
+            {info.dominio_proprio ? `Ativo: https://${info.dominio_proprio}` : 'Nenhum domínio personalizado salvo'}
+          </span>
+        </label>
+      </div>
+
+      {modo === 'padrao' && info.dominio_proprio && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface-muted/60 p-3.5">
+          <span className="text-sm">
+            Remover <strong>{info.dominio_proprio}</strong> e manter somente o endereço padrão?
+          </span>
+          <Botao variante="secundario" disabled={salvar.isPending} onClick={() => salvar.mutate(null)}>
+            {salvar.isPending ? 'Salvando…' : 'Manter apenas endereço padrão'}
+          </Botao>
+        </div>
+      )}
+
+      {modo === 'proprio' && (
+        <div className="mt-4 flex flex-col gap-3.5 rounded-2xl border border-line bg-surface-muted/40 p-4">
+          <form
+            onSubmit={(ev) => {
+              ev.preventDefault()
+              if (domLimpo) salvar.mutate(domLimpo)
+            }}
+            className="flex flex-wrap items-end gap-2.5"
+          >
+            <div className="min-w-[15rem] flex-1">
+              <label htmlFor={`dom-admin-${clinicId}`} className="mb-1 block text-xs font-medium text-muted">
+                Domínio exclusivo do site da clínica
+              </label>
+              <Entrada
+                id={`dom-admin-${clinicId}`}
+                value={dominio}
+                onChange={(ev) => setDominio(ev.target.value)}
+                placeholder="Ex.: www.clinicarodrigues.com.br"
+              />
+            </div>
+            <Botao type="submit" disabled={!domLimpo || salvar.isPending}>
+              {salvar.isPending ? 'Salvando…' : 'Salvar domínio'}
+            </Botao>
+            {info.dominio_proprio && (
+              <Botao
+                type="button"
+                variante="secundario"
+                disabled={verificar.isPending}
+                onClick={() => verificar.mutate()}
+              >
+                <RefreshCw className={`size-4 ${verificar.isPending ? 'animate-spin' : ''}`} />
+                {verificar.isPending ? 'Verificando…' : 'Verificar DNS'}
+              </Botao>
+            )}
+          </form>
+
+          {statusDns && (
+            <div
+              role="status"
+              className={`flex items-start gap-2 rounded-xl border p-3 text-sm ${
+                statusDns.apontado
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200'
+                  : 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200'
+              }`}
+            >
+              {statusDns.apontado ? (
+                <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
+              ) : (
+                <Clock className="mt-0.5 size-4 shrink-0" />
+              )}
+              <span>{statusDns.mensagem}</span>
+            </div>
+          )}
+
+          <div className="rounded-xl border border-line bg-surface p-3 text-xs text-muted">
+            <div className="font-medium text-text">Instruções DNS para o cliente:</div>
+            <div className="mt-1 font-mono">
+              • Subdomínio (www): CNAME → {dns.alvo_cname}
+              <br />• Raiz (@): {dns.ip_servidor ? `A → ${dns.ip_servidor}` : `CNAME/ALIAS → ${dns.alvo_cname}`}
+            </div>
+          </div>
+
+          {info.dominio_proprio && (
+            <div className="flex items-start gap-2 rounded-xl border border-line bg-surface p-3 text-xs text-muted">
+              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" />
+              <span>
+                <strong className="text-text">Certificado HTTPS (Easypanel):</strong> após o cliente apontar o DNS,
+                adicione <span className="font-mono text-text">{info.dominio_proprio}</span> em{' '}
+                <strong>Easypanel › Serviço › Domínios (porta 8000)</strong> para emitir o SSL gratuito. Todas as rotas
+                do painel e API ficam automaticamente bloqueadas (404) nesse domínio.
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+    </Secao>
   )
 }
 

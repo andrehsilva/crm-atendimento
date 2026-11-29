@@ -335,8 +335,38 @@ export type AdminClinica = {
   whatsapp_sessao: string | null
   whatsapp_status: string | null
   whatsapp_numero: string | null
+  site_publicado?: boolean
+  dominio_site?: string | null
   conversas_mes: number
   usuarios: number
+}
+
+export type InstrucoesDns = {
+  alvo_cname: string
+  ip_servidor: string | null
+  ips_servidor: string[]
+  eh_subdominio: boolean
+  registro_recomendado: 'CNAME' | 'A'
+  nome_registro: string
+  valor_recomendado: string
+}
+
+export type VerificacaoDns = {
+  dominio: string
+  resolvido: boolean
+  apontado: boolean
+  ips_encontrados: string[]
+  instrucoes: InstrucoesDns
+  mensagem: string
+}
+
+export type DominioSiteAdminInfo = {
+  slug: string
+  publicado: boolean
+  url_padrao: string
+  dominio_proprio: string | null
+  url_propria: string | null
+  dns: InstrucoesDns
 }
 
 export type UsuarioClinica = {

@@ -23,6 +23,7 @@ from app.segmentos import SEGMENTOS
 from app import ia, uso_ia
 from app.canais import conexao, custo_meta, modelos_meta
 from app.core import relogio
+from app.site import dominio as dom_site
 
 
 def _so_super_admin(request: Request, _=Depends(acesso)) -> None:
@@ -154,6 +155,52 @@ def entrar_como(clinic_id: UUID, request: Request, conn=Depends(get_conn)):
     _existe(conn, clinic_id)
     adm.auditar(conn, usuario_da_requisicao(request).id, "entrar_como", clinic_id)
     return {"ok": True}
+
+
+class DominioAdminBody(BaseModel):
+    dominio: str | None = Field(None, max_length=255)
+
+
+def _estado_dominio_admin(conn, clinic_id: UUID) -> dict:
+    r = conn.execute(
+        """select c.slug, coalesce(s.publicado, false), lower(nullif(trim(s.secoes->>'dominio_proprio'), ''))
+           from clinics c left join clinic_sites s on s.clinic_id = c.id
+           where c.id = %s""",
+        (clinic_id,),
+    ).fetchone()
+    if not r:
+        raise AgendaError("CLINICA_NAO_ENCONTRADA", "Clínica não encontrada.")
+    slug, publicado, dom = r
+    url_padrao = f"{get_settings().site_base_url.rstrip('/')}/{slug}"
+    return {
+        "slug": slug,
+        "publicado": bool(publicado),
+        "url_padrao": url_padrao,
+        "dominio_proprio": dom,
+        "url_propria": f"https://{dom}" if dom else None,
+        "dns": dom_site.instrucoes_dns(dom),
+    }
+
+
+@router.get("/clinicas/{clinic_id}/dominio-site", summary="Domínio padrão e domínio próprio do site da clínica")
+def ver_dominio_site_admin(clinic_id: UUID, conn=Depends(get_conn)):
+    return _estado_dominio_admin(conn, clinic_id)
+
+
+@router.put("/clinicas/{clinic_id}/dominio-site", summary="Definir ou remover domínio próprio do site da clínica")
+def salvar_dominio_site_admin(clinic_id: UUID, body: DominioAdminBody, request: Request, conn=Depends(get_conn)):
+    _existe(conn, clinic_id)
+    anterior = dom_site.obter_dominio(conn, clinic_id)
+    novo = dom_site.salvar_dominio(conn, clinic_id, body.dominio)
+    adm.auditar(conn, usuario_da_requisicao(request).id, "alterar_dominio_site", clinic_id,
+                {"anterior": anterior, "novo": novo})
+    return _estado_dominio_admin(conn, clinic_id)
+
+
+@router.get("/clinicas/{clinic_id}/dominio-site/verificar", summary="Verificar apontamento DNS do domínio próprio")
+def verificar_dominio_site_admin(clinic_id: UUID, conn=Depends(get_conn)):
+    _existe(conn, clinic_id)
+    return dom_site.verificar_dns(dom_site.obter_dominio(conn, clinic_id))
 
 
 # ---------------------------------------------------------------------------

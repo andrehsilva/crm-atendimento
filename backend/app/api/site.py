@@ -1,6 +1,7 @@
 """Rotas públicas do site das clínicas e administração de conteúdo."""
 
 from html import escape
+import ipaddress
 
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -13,7 +14,7 @@ from app.agenda.erros import AgendaError
 from app.auth.acesso import acesso, exigir_admin_clinica
 from app.config import get_settings
 from app.db import get_conn
-from app.site import montagem, widget as W
+from app.site import dominio as D, montagem, widget as W
 
 publico = APIRouter(tags=["site público"])
 painel = APIRouter(prefix="/api/clinics/{clinic_id}/site", tags=["site"], dependencies=[Depends(acesso)])
@@ -24,6 +25,9 @@ CABECALHOS = {"Content-Security-Policy": montagem.CSP, "X-Content-Type-Options":
 
 def _html(conteudo: str, status: int = 200, cache: str = "public, max-age=300") -> HTMLResponse:
     return HTMLResponse(conteudo, status_code=status, headers={**CABECALHOS, "Cache-Control": cache})
+
+
+resposta_html = _html
 
 
 def _site(conn, clinic_id: UUID) -> tuple[str, bool]:
@@ -88,6 +92,22 @@ def widget_enviar_publico(slug: str, body: MensagemWidgetBody, request: Request,
     W.verificar_limite_ip(_ip_cliente(request), "enviar", maximo=30, janela_s=300)
     cid = _clinica_com_widget(conn, slug)
     return W.enviar_mensagem(conn, cid, body.token, body.texto)
+
+
+@publico.get("/site/_interno/dominio-permitido", include_in_schema=False)
+def dominio_permitido_interno(domain: str = "", request: Request = None, conn=Depends(get_conn)):
+    """Endpoint interno para On-Demand TLS (Caddy): 200 se o domínio pertence a um site publicado."""
+    ip = request.client.host if request and request.client else ""
+    permitido = ip in ("testclient", "localhost")
+    if not permitido and ip:
+        try:
+            addr = ipaddress.ip_address(ip)
+            permitido = addr.is_loopback or addr.is_private
+        except ValueError:
+            permitido = False
+    if not permitido:
+        return Response(status_code=403)
+    return Response("ok", status_code=200) if D.dominio_permitido_tls(conn, domain) else Response(status_code=404)
 
 
 @publico.get("/site/sitemap.xml", include_in_schema=False)
@@ -171,6 +191,10 @@ class WidgetToggle(BaseModel):
     ativo: bool
 
 
+class DominioSiteBody(BaseModel):
+    dominio: str | None = Field(None, max_length=255)
+
+
 class CorLayout(BaseModel):
     layout: str = Field(pattern="^(classico|moderno|acolhedor)$")
     cor: str | None = Field(None, pattern=r"^#[0-9a-fA-F]{6}$")  # vazio = volta para a cor da clínica
@@ -180,9 +204,15 @@ def estado(conn, clinic_id: UUID) -> dict:
     template, publicado = _site(conn, clinic_id)
     slug, cfg = conn.execute("select slug, settings from clinics where id = %s", (clinic_id,)).fetchone()
     cores = {k: montagem.cor_do_layout(conn, clinic_id, k) for k in montagem.LAYOUTS}
-    widget_ativo = montagem.conteudo(conn, clinic_id)["secoes"]["widget_agendamento"]
-    return {"template": template, "publicado": publicado, "url": f"{get_settings().site_base_url.rstrip('/')}/{slug}",
-            "widget_agendamento": widget_ativo,
+    sec = montagem.conteudo(conn, clinic_id)["secoes"]
+    dom = sec["dominio_proprio"]
+    url_padrao = f"{get_settings().site_base_url.rstrip('/')}/{slug}"
+    return {"template": template, "publicado": publicado,
+            "url": f"https://{dom}" if dom else url_padrao,
+            "url_padrao": url_padrao,
+            "dominio_proprio": dom,
+            "dns": D.instrucoes_dns(dom),
+            "widget_agendamento": sec["widget_agendamento"],
             "cores": cores, "cor_clinica": aparencia.cor_da_clinica(cfg),
             "pode_publicar": inicial.concluida(conn, clinic_id),
             "layouts": [{"id": k, "nome": n, "descricao": d} for k, (n, d) in montagem.LAYOUTS.items()]}
@@ -234,12 +264,27 @@ def salvar_widget(clinic_id: UUID, body: WidgetToggle, request: Request, conn=De
     exigir_admin_clinica(request, clinic_id)
     atual = montagem.conteudo(conn, clinic_id)["secoes"]
     atual["widget_agendamento"] = body.ativo
+    if not atual.get("dominio_proprio"):
+        atual.pop("dominio_proprio", None)
     conn.execute(
         """insert into clinic_sites (clinic_id, secoes) values (%s, %s)
            on conflict (clinic_id) do update set secoes = excluded.secoes, updated_at = now()""",
         (clinic_id, Jsonb(atual)),
     )
     return estado(conn, clinic_id)
+
+
+@painel.put("/dominio", summary="Configurar domínio personalizado ou voltar ao endereço padrão")
+def salvar_dominio_site(clinic_id: UUID, body: DominioSiteBody, request: Request, conn=Depends(get_conn)):
+    exigir_admin_clinica(request, clinic_id)
+    D.salvar_dominio(conn, clinic_id, body.dominio)
+    return estado(conn, clinic_id)
+
+
+@painel.get("/dominio/verificar", summary="Verificar apontamento DNS do domínio próprio")
+def verificar_dominio_site(clinic_id: UUID, request: Request, conn=Depends(get_conn)):
+    exigir_admin_clinica(request, clinic_id)
+    return D.verificar_dns(D.obter_dominio(conn, clinic_id))
 
 
 @painel.get("/previa", response_class=HTMLResponse, summary="Prévia do site com um layout (só para a equipe da clínica)")
@@ -326,11 +371,13 @@ def salvar_conteudo(clinic_id: UUID, body: Conteudo, request: Request, conn=Depe
     validos = set(montagem.SECOES)
     ordem = [x for x in dict.fromkeys(body.secoes.ordem) if x in validos]
     existentes = {r[0] for r in conn.execute("select id from services where clinic_id = %s", (clinic_id,)).fetchall()}
-    widget_atual = montagem.conteudo(conn, clinic_id)["secoes"]["widget_agendamento"]
+    sec_atual = montagem.conteudo(conn, clinic_id)["secoes"]
     secoes = {"ordem": ordem, "ocultas": [x for x in set(body.secoes.ocultas) if x in validos],
               "equipe_no_topo": body.secoes.equipe_no_topo,
-              "widget_agendamento": widget_atual if body.secoes.widget_agendamento is None else body.secoes.widget_agendamento,
+              "widget_agendamento": sec_atual["widget_agendamento"] if body.secoes.widget_agendamento is None else body.secoes.widget_agendamento,
               "procedimentos_ocultos": [str(x) for x in body.secoes.procedimentos_ocultos if x in existentes]}
+    if sec_atual.get("dominio_proprio"):
+        secoes["dominio_proprio"] = sec_atual["dominio_proprio"]
     textos = {k: v.strip() for k, v in body.textos.model_dump().items()}
     conn.execute(
         """insert into clinic_sites (clinic_id, textos, secoes) values (%s, %s, %s)

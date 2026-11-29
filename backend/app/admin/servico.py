@@ -39,10 +39,14 @@ def listar_clinicas(conn) -> list[dict]:
                   coalesce(c.settings->>'nome_assistente', 'Ísis') as nome_assistente,
                   coalesce(c.settings->>'segmento', 'odontologia') as segmento,
                   w.session as whatsapp_sessao, w.status as whatsapp_status, w.phone as whatsapp_numero,
+                  coalesce(cs.publicado, false) as site_publicado,
+                  lower(nullif(trim(cs.secoes->>'dominio_proprio'), '')) as dominio_site,
                   (select count(distinct m.conversation_id) from messages m
                      where m.clinic_id = c.id and m.created_at >= date_trunc('month', now())) as conversas_mes,
                   (select count(*) from clinic_users cu where cu.clinic_id = c.id and cu.active) as usuarios
-           from clinics c left join whatsapp_instances w on w.clinic_id = c.id
+           from clinics c
+           left join whatsapp_instances w on w.clinic_id = c.id
+           left join clinic_sites cs on cs.clinic_id = c.id
            order by c.apresentacao desc, c.name"""
     ).fetchall()
 

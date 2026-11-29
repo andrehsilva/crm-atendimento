@@ -239,7 +239,11 @@
 <footer class="rodape">
   <div class="envelope">
     <span><strong>{{ s.nome }}</strong>{% if s.endereco %} &nbsp;·&nbsp; {{ s.endereco }}{% endif %}</span>
+    {% if s.em_dominio_proprio %}
+    <span>© {{ s.nome }}</span>
+    {% else %}
     <span><a href="{{ s.painel_url }}" rel="nofollow">Área da clínica</a> &nbsp;·&nbsp; Site feito com {{ s.plataforma }}</span>
+    {% endif %}
   </div>
 </footer>
 </body>

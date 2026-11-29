@@ -1,9 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ExternalLink, Globe, MessageSquare, Monitor, Smartphone } from 'lucide-react'
+import { CheckCircle2, Clock, ExternalLink, Globe, Link2, MessageSquare, Monitor, RefreshCw, Smartphone } from 'lucide-react'
 import { useAviso } from '../../components/Aviso'
-import { Botao, Secao, Selo } from '../../components/ui'
-import { api, type ProfissionalCfg } from '../../lib/api'
+import { Botao, Entrada, Secao, Selo } from '../../components/ui'
+import { api, type InstrucoesDns, type ProfissionalCfg, type VerificacaoDns } from '../../lib/api'
 import { CORES_SUGERIDAS, corValida, legivel } from '../../lib/marca'
 import { FotoProfissional } from './Profissionais'
 import { SiteConteudo } from './SiteConteudo'
@@ -13,6 +13,9 @@ type EstadoSite = {
   template: string
   publicado: boolean
   url: string
+  url_padrao: string
+  dominio_proprio: string | null
+  dns: InstrucoesDns
   widget_agendamento: boolean
   pode_publicar: boolean
   cores: Record<string, string | null>
@@ -99,6 +102,13 @@ export function Site({ podeEditar }: { podeEditar: boolean }) {
         </div>
         {!e.pode_publicar && <p className="mt-2 text-xs text-muted">Para publicar, conclua antes os Primeiros passos.</p>}
       </Secao>
+
+      <SecaoEnderecoSite
+        base={base}
+        estado={e}
+        podeEditar={podeEditar}
+        onAtualizado={(novo) => qc.setQueryData(chave, novo)}
+      />
 
       <Secao
         titulo="Widget de agendamento no site"
@@ -203,6 +213,228 @@ function BotaoTamanho({ ativo, onClick, icone, rotulo }: { ativo: boolean; onCli
       className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm ${ativo ? 'bg-surface font-medium shadow-sm' : 'text-muted'}`}>
       {icone}{rotulo}
     </button>
+  )
+}
+
+/** Issue #12: escolha entre manter o endereço padrão da plataforma ou apontar um domínio próprio apenas para o site. */
+function SecaoEnderecoSite({
+  base,
+  estado,
+  podeEditar,
+  onAtualizado,
+}: {
+  base: string
+  estado: EstadoSite
+  podeEditar: boolean
+  onAtualizado: (novo: EstadoSite) => void
+}) {
+  const aviso = useAviso()
+  const [modo, setModo] = useState<'padrao' | 'proprio'>(estado.dominio_proprio ? 'proprio' : 'padrao')
+  const [dominio, setDominio] = useState(estado.dominio_proprio ?? '')
+  const [statusDns, setStatusDns] = useState<VerificacaoDns | null>(null)
+
+  useEffect(() => {
+    setModo(estado.dominio_proprio ? 'proprio' : 'padrao')
+    setDominio(estado.dominio_proprio ?? '')
+  }, [estado.dominio_proprio])
+
+  const salvarDominio = useMutation({
+    mutationFn: (valor: string | null) => api.put<EstadoSite>(`${base}/dominio`, { dominio: valor }),
+    onSuccess: (novo) => {
+      onAtualizado(novo)
+      setStatusDns(null)
+      aviso.ok(
+        novo.dominio_proprio
+          ? `Domínio ${novo.dominio_proprio} salvo! Confira abaixo o apontamento DNS.`
+          : 'Site configurado para usar apenas o endereço padrão da plataforma.',
+      )
+    },
+    onError: aviso.erro,
+  })
+
+  const verificar = useMutation({
+    mutationFn: () => api.get<VerificacaoDns>(`${base}/dominio/verificar`),
+    onSuccess: (res) => setStatusDns(res),
+    onError: aviso.erro,
+  })
+
+  const urlPadrao = estado.url_padrao || estado.url
+  const dns = statusDns?.instrucoes ?? estado.dns
+  const domLimpo = dominio.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/+$/, '')
+  const digitouRaiz = Boolean(domLimpo) && !domLimpo.startsWith('www.') && domLimpo.split('.').length <= (domLimpo.endsWith('.br') ? 3 : 2)
+
+  return (
+    <Secao
+      titulo="Endereço do site (padrão ou domínio próprio)"
+      icone={<Link2 className="size-5" />}
+      acao={estado.dominio_proprio ? <Selo cor="verde">domínio próprio</Selo> : <Selo>endereço padrão</Selo>}
+    >
+      <p className="mb-4 max-w-3xl text-sm text-muted">
+        Você pode manter o endereço gratuito da plataforma ou conectar um domínio próprio da clínica (ex.:{' '}
+        <span className="font-mono text-xs">www.suaclinica.com.br</span>). O domínio próprio abre{' '}
+        <strong>exclusivamente o site da clínica</strong> — o painel administrativo nunca fica exposto nele.
+      </p>
+
+      <fieldset disabled={!podeEditar} className="grid gap-3 md:grid-cols-2">
+        <legend className="sr-only">Modo de endereço do site</legend>
+        <label
+          className={`flex cursor-pointer flex-col gap-1.5 rounded-2xl border p-4 transition ${
+            modo === 'padrao' ? 'border-primary bg-primary-soft' : 'border-line hover:border-muted'
+          }`}
+        >
+          <span className="flex items-center gap-2 font-medium">
+            <input
+              type="radio"
+              name="modo-endereco-site"
+              checked={modo === 'padrao'}
+              onChange={() => setModo('padrao')}
+              className="size-4 accent-[var(--primary)]"
+            />
+            Endereço padrão da plataforma
+          </span>
+          <span className="text-xs text-muted">
+            Funciona imediatamente, sem precisar comprar domínio nem configurar DNS.
+          </span>
+          <span className="mt-1 break-all font-mono text-xs text-text">{urlPadrao}</span>
+        </label>
+
+        <label
+          className={`flex cursor-pointer flex-col gap-1.5 rounded-2xl border p-4 transition ${
+            modo === 'proprio' ? 'border-primary bg-primary-soft' : 'border-line hover:border-muted'
+          }`}
+        >
+          <span className="flex items-center gap-2 font-medium">
+            <input
+              type="radio"
+              name="modo-endereco-site"
+              checked={modo === 'proprio'}
+              onChange={() => setModo('proprio')}
+              className="size-4 accent-[var(--primary)]"
+            />
+            Domínio personalizado (DNS próprio)
+          </span>
+          <span className="text-xs text-muted">
+            Use o domínio da sua clínica apontando o DNS apenas para o site. O link padrão continua funcionando como atalho.
+          </span>
+          {estado.dominio_proprio && (
+            <span className="mt-1 break-all font-mono text-xs text-primary">https://{estado.dominio_proprio}</span>
+          )}
+        </label>
+      </fieldset>
+
+      {modo === 'padrao' && estado.dominio_proprio && podeEditar && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface-muted/60 p-4">
+          <p className="text-sm">
+            Atualmente o domínio <strong>{estado.dominio_proprio}</strong> está vinculado. Deseja desativar o domínio personalizado e manter apenas o endereço padrão?
+          </p>
+          <Botao
+            variante="secundario"
+            disabled={salvarDominio.isPending}
+            onClick={() => salvarDominio.mutate(null)}
+          >
+            {salvarDominio.isPending ? 'Salvando…' : 'Usar apenas endereço padrão'}
+          </Botao>
+        </div>
+      )}
+
+      {modo === 'proprio' && (
+        <div className="mt-4 flex flex-col gap-4 rounded-2xl border border-line bg-surface-muted/40 p-4">
+          <form
+            onSubmit={(ev) => {
+              ev.preventDefault()
+              if (domLimpo) salvarDominio.mutate(domLimpo)
+            }}
+            className="flex flex-wrap items-end gap-3"
+          >
+            <div className="min-w-[16rem] flex-1">
+              <label htmlFor="campo-dominio-site" className="mb-1 block text-xs font-medium text-muted">
+                Domínio da clínica (sem https://)
+              </label>
+              <Entrada
+                id="campo-dominio-site"
+                disabled={!podeEditar || salvarDominio.isPending}
+                value={dominio}
+                onChange={(ev) => setDominio(ev.target.value)}
+                placeholder="Ex.: www.suaclinica.com.br ou suaclinica.com.br"
+              />
+            </div>
+            {podeEditar && (
+              <div className="flex flex-wrap gap-2">
+                <Botao type="submit" disabled={!domLimpo || salvarDominio.isPending}>
+                  {salvarDominio.isPending ? 'Salvando…' : 'Salvar domínio'}
+                </Botao>
+                {estado.dominio_proprio && (
+                  <Botao
+                    type="button"
+                    variante="secundario"
+                    disabled={verificar.isPending}
+                    onClick={() => verificar.mutate()}
+                  >
+                    <RefreshCw className={`size-4 ${verificar.isPending ? 'animate-spin' : ''}`} />
+                    {verificar.isPending ? 'Verificando…' : 'Verificar DNS'}
+                  </Botao>
+                )}
+              </div>
+            )}
+          </form>
+
+          {statusDns && (
+            <div
+              role="status"
+              className={`flex items-start gap-2.5 rounded-xl border p-3 text-sm ${
+                statusDns.apontado
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200'
+                  : 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200'
+              }`}
+            >
+              {statusDns.apontado ? (
+                <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
+              ) : (
+                <Clock className="mt-0.5 size-4 shrink-0" />
+              )}
+              <span>{statusDns.mensagem}</span>
+            </div>
+          )}
+
+          {dns && (
+            <div className="rounded-xl border border-line bg-surface p-3.5 text-xs">
+              <p className="mb-2 font-semibold text-text">
+                Como configurar no seu provedor de domínio (Registro.br, Hostinger, GoDaddy, Cloudflare):
+              </p>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left">
+                  <thead className="border-b border-line text-muted">
+                    <tr>
+                      <th className="py-1.5 pr-4 font-medium">Caso</th>
+                      <th className="py-1.5 pr-4 font-medium">Tipo</th>
+                      <th className="py-1.5 pr-4 font-medium">Nome / Host</th>
+                      <th className="py-1.5 font-medium">Apontar para (Valor)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line font-mono">
+                    <tr className={!digitouRaiz ? 'font-semibold text-text' : 'text-muted'}>
+                      <td className="py-2 pr-4 font-sans">Subdomínio (recomendado)</td>
+                      <td className="py-2 pr-4">CNAME</td>
+                      <td className="py-2 pr-4">{estado.dominio_proprio && dns.eh_subdominio ? dns.nome_registro : 'www'}</td>
+                      <td className="py-2 break-all">{dns.alvo_cname}</td>
+                    </tr>
+                    <tr className={digitouRaiz ? 'font-semibold text-text' : 'text-muted'}>
+                      <td className="py-2 pr-4 font-sans">Domínio raiz (sem www)</td>
+                      <td className="py-2 pr-4">{dns.ip_servidor ? 'A' : 'CNAME / ALIAS'}</td>
+                      <td className="py-2 pr-4">@</td>
+                      <td className="py-2 break-all">{dns.ip_servidor ?? dns.alvo_cname}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p className="mt-2 text-muted">
+                Dica: se cadastrar as duas entradas (<span className="font-mono">@</span> e <span className="font-mono">www</span>), o sistema redireciona automaticamente para o endereço principal salvo aqui.
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+    </Secao>
   )
 }
 

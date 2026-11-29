@@ -42,6 +42,7 @@ def conteudo(conn, clinic_id: UUID) -> dict:
             "ocultas": [x for x in sec.get("ocultas", []) if x in SECOES],
             "equipe_no_topo": sec.get("equipe_no_topo", True) is not False,
             "widget_agendamento": bool(sec.get("widget_agendamento", False)),
+            "dominio_proprio": (sec.get("dominio_proprio") or "").strip().lower() or None,
             "procedimentos_ocultos": [str(x) for x in sec.get("procedimentos_ocultos", [])],
         },
     }
@@ -204,8 +205,9 @@ def _telefone_bonito(e164: str) -> str:
     return e164
 
 
-def dados(conn, clinic_id: UUID, cor: str | None = None) -> dict:
-    """`cor` = cor escolhida para o layout do site (vazio = cor da clínica)."""
+def dados(conn, clinic_id: UUID, cor: str | None = None, url_base: str | None = None) -> dict:
+    """`cor` = cor escolhida para o layout do site (vazio = cor da clínica).
+    `url_base` = domínio próprio ativo quando acessado por Host exclusivo (ex.: https://suaclinica.com.br)."""
     cur = conn.cursor(row_factory=dict_row)
     c = cur.execute("select id, name, slug, phone, address, timezone, settings from clinics where id = %s", (clinic_id,)).fetchone()
     cfg = c["settings"] or {}
@@ -293,9 +295,13 @@ def dados(conn, clinic_id: UUID, cor: str | None = None) -> dict:
         "destaque": destaque,
         "hoje": datetime.now(ZoneInfo(c["timezone"])).weekday(),
         "painel_url": s.frontend_origin.rstrip("/"),
-        "url": f"{s.site_base_url.rstrip('/')}/{c['slug']}",
+        "em_dominio_proprio": bool(url_base),
+        "url": url_base.rstrip("/") if url_base else f"{s.site_base_url.rstrip('/')}/{c['slug']}",
         # imagem da prévia do link (WhatsApp, redes): endereço completo da logo
-        "imagem_url": f"{s.site_base_url.rstrip('/')}/{c['slug']}/logo?v={logo}" if logo else None,
+        "imagem_url": (
+            f"{url_base.rstrip('/')}/site/{c['slug']}/logo?v={logo}" if url_base
+            else f"{s.site_base_url.rstrip('/')}/{c['slug']}/logo?v={logo}"
+        ) if logo else None,
         "plataforma": s.app_name,
         "schema_tipo": SCHEMA.get(seg.codigo, "LocalBusiness"),
     }
@@ -319,10 +325,10 @@ def cor_do_layout(conn, clinic_id: UUID, layout: str) -> str | None:
 
 
 def desenhar(conn, clinic_id: UUID, layout: str, previa: bool = False, cor: str | None = None,
-             widget: bool | None = None) -> str:
+             widget: bool | None = None, url_base: str | None = None) -> str:
     """`cor` e `widget`: só a prévia passa valores ainda não salvos; o site publicado usa o que está salvo."""
     layout = layout if layout in LAYOUTS else "classico"
-    d = dados(conn, clinic_id, cor or cor_do_layout(conn, clinic_id, layout))
+    d = dados(conn, clinic_id, cor or cor_do_layout(conn, clinic_id, layout), url_base=url_base)
     d["clinic_id"] = str(clinic_id)
     # Com mais de uma pessoa, quem tem foto aparece primeiro no carrossel
     d["carrossel"] = sorted(d["equipe"], key=lambda p: p["foto_url"] is None) if d["secoes"]["equipe_no_topo"] else []
