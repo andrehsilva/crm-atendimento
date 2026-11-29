@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { api, type Notificacoes } from '../lib/api'
 import { nomePapel, useAuth } from '../lib/auth'
 import { useClinica } from '../lib/clinica'
 import { escolherClinica } from '../lib/clinicaGuardada'
@@ -15,8 +16,9 @@ import {
   LogOut,
   LayoutDashboard,
   MessageCircleQuestion,
-  MessageSquare,
+  MessagesSquare,
   MonitorPlay,
+  Send,
   ShieldCheck,
   Settings,
   Users,
@@ -30,9 +32,10 @@ const secoes: { titulo: string; itens: Item[] }[] = [
     titulo: 'Atendimento',
     itens: [
       { to: '/', rotulo: 'Dashboard', icone: LayoutDashboard },
+      { to: '/conversas', rotulo: 'Conversas', icone: MessagesSquare },
       { to: '/crm', rotulo: 'CRM', icone: KanbanSquare },
       { to: '/agenda', rotulo: 'Agenda', icone: CalendarDays },
-      { to: '/mensagens', rotulo: 'Mensagens', icone: MessageSquare },
+      { to: '/mensagens', rotulo: 'Mensagens', icone: Send },
       { to: '/clientes', rotulo: 'Leads / Clientes', icone: Users },
     ],
   },
@@ -51,6 +54,11 @@ export function Sidebar() {
   const { clinica, apresentacao } = useClinica()
   const qc = useQueryClient()
   const navegar = useNavigate()
+  const notif = useQuery({
+    queryKey: ['notificacoes', clinica.id],
+    queryFn: () => api.get<Notificacoes>(`/clinics/${clinica.id}/notificacoes`),
+  })
+  const aguardando = notif.data?.aguardando ?? 0
   // D55: o botão Admin geral só aparece na clínica de apresentação; nas outras, o caminho de volta para ela
   const naApresentacao = !apresentacao || apresentacao.id === clinica.id
   function voltarParaApresentacao() {
@@ -108,13 +116,18 @@ export function Sidebar() {
             end={to === '/'}
             title={rotulo}
             className={({ isActive }) =>
-              `flex items-center gap-3 rounded-xl px-4 py-3 text-[15px] transition-colors ${
+              `relative flex items-center gap-3 rounded-xl px-4 py-3 text-[15px] transition-colors ${
                 isActive ? 'bg-primary-soft text-primary' : 'text-muted hover:bg-surface-muted hover:text-text'
               }`
             }
           >
             <Icone className="size-5 shrink-0" />
-            {!recolhida && rotulo}
+            {!recolhida && <span className="flex-1 truncate">{rotulo}</span>}
+            {to === '/conversas' && aguardando > 0 && (
+              <span className={`${recolhida ? 'absolute right-2 top-2 size-2.5 p-0' : 'px-1.5 text-[11px] font-semibold'} rounded-full bg-red-500 text-white`}>
+                {recolhida ? '' : aguardando}
+              </span>
+            )}
           </NavLink>
               ))}
             </div>

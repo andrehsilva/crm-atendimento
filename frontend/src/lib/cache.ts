@@ -24,7 +24,7 @@ export const queryClient = new QueryClient({
 })
 
 // Só as telas mais usadas vão para a aba do navegador (nada de login, senhas ou relatórios)
-const GUARDAR = new Set(['clinicas', 'clinica', 'cadastros', 'kanban', 'dashboard', 'pacientes', 'agenda', 'notificacoes', 'mensagens'])
+const GUARDAR = new Set(['clinicas', 'clinica', 'cadastros', 'kanban', 'dashboard', 'pacientes', 'conversas', 'agenda', 'notificacoes', 'mensagens'])
 
 function armazenamento(): Storage | undefined {
   try {

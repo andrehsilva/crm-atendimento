@@ -13,10 +13,10 @@ const Ctx = createContext<Contexto | null>(null)
 
 // Qual "tipo" de aviso do backend atualiza quais dados da tela
 const INVALIDA: Record<string, string[]> = {
-  agenda: ['agenda', 'dashboard', 'kanban', 'pacientes', 'slots', 'notificacoes'],
-  crm: ['kanban', 'pacientes', 'dashboard', 'notificacoes'],
+  agenda: ['agenda', 'dashboard', 'kanban', 'pacientes', 'conversas', 'slots', 'notificacoes'],
+  crm: ['kanban', 'pacientes', 'conversas', 'dashboard', 'notificacoes'],
   mensagens: ['mensagens', 'dashboard', 'notificacoes'],
-  conversa: ['kanban', 'dashboard', 'chat', 'notificacoes'],
+  conversa: ['conversas', 'kanban', 'dashboard', 'chat', 'notificacoes'],
   clinica: ['clinica', 'config'], // 10C: configuração concluída libera o painel na hora para toda a equipe
   whatsapp: ['canais', 'clinica', 'notificacoes'], // D79: conexão ou pausa mudou
 }

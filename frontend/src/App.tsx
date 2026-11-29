@@ -24,6 +24,7 @@ const AdminClinicaDetalhe = lazy(() => import('./pages/admin/ClinicaDetalhe').th
 const AdminUso = lazy(() => import('./pages/admin/Uso').then((m) => ({ default: m.AdminUso })))
 const AdminPlataforma = lazy(() => import('./pages/admin/Plataforma').then((m) => ({ default: m.AdminPlataforma })))
 const Configuracoes = lazy(() => import('./pages/Configuracoes').then((m) => ({ default: m.Configuracoes })))
+const Conversas = lazy(() => import('./pages/Conversas').then((m) => ({ default: m.Conversas })))
 const Relatorios = lazy(() => import('./pages/Relatorios').then((m) => ({ default: m.Relatorios })))
 const Mensagens = lazy(() => import('./pages/Mensagens').then((m) => ({ default: m.Mensagens })))
 const Demo = lazy(() => import('./pages/Demo').then((m) => ({ default: m.Demo })))
@@ -121,6 +122,7 @@ export default function App() {
                   <Route path="demo" element={<Demo />} />
                   <Route element={<Layout />}>
                     <Route index element={<Dashboard />} />
+                    <Route path="conversas" element={<Conversas />} />
                     <Route path="crm" element={<Crm />} />
                     <Route path="agenda" element={<Agenda />} />
                     <Route path="mensagens" element={<Mensagens />} />

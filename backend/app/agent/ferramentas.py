@@ -445,18 +445,20 @@ def criar_ferramentas(s: Sessao) -> list:
         except AgendaError as e:
             return log("avisar_pedido_tratamento", args, _erro(e))
 
-    def chamar_humano(motivo: str) -> str:
+    def chamar_humano(motivo: str, resumo: str = "") -> str:
         """Passa a conversa para a equipe da clínica (a Ísis para de responder até a equipe devolver).
         Use para: pedido de falar com pessoa, reclamação, urgência, procedimento só da recepção, ou quando não conseguir resolver.
 
         Args:
-            motivo: motivo curto (ex.: "urgência", "pediu atendente", "reclamação").
+            motivo: motivo curto (ex.: "urgência", "encaixe", "orçamento", "pediu atendente", "reclamação").
+            resumo: resumo objetivo em 1 ou 2 frases para a recepcionista entender o caso rápido (o que a pessoa precisa e contexto relevante).
         """
         conn.execute("update conversations set status = 'humano' where id = %s", (s.conversa["id"],))
         s.conversa["status"] = "humano"
         crm.registrar(conn, s.cid, s.paciente["id"], "aguardando_humano", "isis")
         avisar(conn, s.cid, "conversa", s.conversa["id"])
-        return log("chamar_humano", {"motivo": motivo}, _json({"ok": True, "observacao": "a equipe assume a conversa e você para de responder; não prometa retorno (o aviso ao paciente é automático)"}))
+        args = {"motivo": (motivo or "").strip()[:120], "resumo": (resumo or "").strip()[:500]}
+        return log("chamar_humano", args, _json({"ok": True, "observacao": "a equipe assume a conversa e você para de responder; não prometa retorno (o aviso ao paciente é automático)"}))
 
     return [info_clinica, horarios_livres, minhas_consultas, salvar_nome, preparar_agendamento,
             preparar_remarcacao, preparar_cancelamento, confirmar_acao, registrar_convenio, avisar_pedido_tratamento,

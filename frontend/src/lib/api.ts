@@ -258,6 +258,31 @@ export type Dashboard = {
 /** entrega (D85): o que o WhatsApp avisou das respostas enviadas; null = sem informação (site, recebida, antiga) */
 export type MensagemChat = { id: string; direction: 'in' | 'out'; author: string; content: string; created_at: string; entrega?: 'enviada' | 'entregue' | 'lida' | null }
 
+/** Issue #5: resumo automático no handoff e item da caixa de entrada de Conversas. */
+export type HandoffResumo = { motivo: string | null; resumo: string | null; quando: string | null }
+export type ItemConversa = {
+  id: string
+  patient_id: string
+  channel: 'web' | 'whatsapp'
+  status: 'ativa' | 'humano' | 'encerrada'
+  last_message_at: string
+  name: string | null
+  phone: string
+  ia_bloqueada: boolean
+  crm_stage: Etapa
+  ultima_mensagem: string | null
+  ultima_direcao: 'in' | 'out' | null
+  ultimo_autor: string | null
+  esperando_equipe: boolean
+  consulta_id: string | null
+  proxima_consulta: string | null
+  procedimento: string | null
+  notas: number
+  foto_versao: number | null
+  tags: TagCliente[]
+  handoff: HandoffResumo | null
+}
+
 export type Relogio = {
   agora: string
   simulado: boolean

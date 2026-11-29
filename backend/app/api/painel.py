@@ -29,7 +29,7 @@ from app.canais.conexao import isis_pausada_no_whatsapp
 from app.core import cache, relogio
 from app.mensagens import lembretes
 from app.mensagens.agendador import agendador, rodada
-from app.painel import chat, crm, historico
+from app.painel import chat, copiloto, crm, historico
 from app import aparencia, configuracao_inicial as inicial, ia, segmentos, uso_ia
 
 router = APIRouter(prefix="/api", tags=["painel"], dependencies=[Depends(acesso)])
@@ -662,11 +662,96 @@ async def eventos(clinic_id: UUID, request: Request):
 
 
 # ---------------------------------------------------------------------------
-# Conversas e atendimento humano (RN-AT-06)
+# Conversas e atendimento humano (RN-AT-06 + Issue #5: Inbox e Copiloto)
 # ---------------------------------------------------------------------------
+@router.get("/clinics/{clinic_id}/conversations", summary="Caixa de entrada de conversas (Inbox)")
+def listar_conversas(clinic_id: UUID, conn: Conn = Depends(get_conn)):
+    servico.carregar_clinica_leitura(conn, clinic_id)
+    agora = relogio.agora()
+    linhas = _cur(conn).execute(
+        """with alvos as (
+             select cv.id, cv.patient_id, cv.channel, cv.status, cv.last_message_at,
+                    p.name, p.phone, p.ia_bloqueada, p.crm_stage, p.convenio, p.insurance_id, p.clinic_id
+             from conversations cv
+             join patients p on p.id = cv.patient_id and p.clinic_id = cv.clinic_id
+             where cv.clinic_id = %(c)s and p.archived_at is null
+             order by (cv.status = 'humano') desc, cv.last_message_at desc
+             limit 200
+           ),
+           ult_msg as (
+             select distinct on (m.conversation_id)
+                    m.conversation_id, m.content, m.direction, m.author, m.created_at
+             from messages m
+             where m.clinic_id = %(c)s and m.conversation_id in (select id from alvos)
+             order by m.conversation_id, m.created_at desc
+           ),
+           ap_real as (
+             select patient_id, count(*)::int as realizadas
+             from appointments
+             where clinic_id = %(c)s and status = 'realizada' and patient_id in (select patient_id from alvos)
+             group by patient_id
+           ),
+           prox as (
+             select distinct on (a.patient_id)
+                    a.patient_id, a.id as consulta_id, a.starts_at as proxima_consulta, s.name as procedimento
+             from appointments a join services s on s.id = a.service_id
+             where a.clinic_id = %(c)s and a.status in ('agendada', 'confirmada') and a.starts_at > %(agora)s
+               and a.patient_id in (select patient_id from alvos)
+             order by a.patient_id, a.starts_at
+           ),
+           notas_cnt as (
+             select patient_id, count(*)::int as notas
+             from patient_notes
+             where clinic_id = %(c)s and patient_id in (select patient_id from alvos)
+             group by patient_id
+           ),
+           trat as (
+             select t.patient_id,
+                    json_agg(json_build_object('status', t.status, 'procedimento', s.name,
+                                               'motivo_espera', t.motivo_espera, 'motivo_texto', t.motivo_texto)
+                             order by t.created_at) as abertos
+             from treatments t join services s on s.id = t.service_id
+             where t.clinic_id = %(c)s and t.status = any(%(abertos)s) and t.patient_id in (select patient_id from alvos)
+             group by t.patient_id
+           )
+           select a.id, a.patient_id, a.channel, a.status, a.last_message_at,
+                  a.name, a.phone, a.ia_bloqueada, a.crm_stage,
+                  um.content as ultima_mensagem, um.direction as ultima_direcao, um.author as ultimo_autor,
+                  (a.status = 'humano' and (not a.ia_bloqueada or um.direction = 'in')) as esperando_equipe,
+                  prox.consulta_id, prox.proxima_consulta, prox.procedimento,
+                  coalesce(nc.notas, 0) as notas,
+                  (extract(epoch from f.updated_at) * 1000)::bigint as foto_versao,
+                  coalesce(ap_real.realizadas, 0) as _realizadas,
+                  coalesce(trat.abertos, '[]'::json) as _abertos,
+                  a.convenio as _convenio, ci.name as _nome_convenio,
+                  coalesce((select json_agg(json_build_object('tools', ar.tools, 'created_at', ar.created_at) order by ar.created_at desc)
+                            from (select tools, created_at from agent_runs
+                                  where clinic_id = %(c)s and conversation_id = a.id and tools <> '[]'::jsonb
+                                  order by created_at desc limit 5) ar), '[]'::json) as _runs
+           from alvos a
+           left join ult_msg um on um.conversation_id = a.id
+           left join ap_real on ap_real.patient_id = a.patient_id
+           left join prox on prox.patient_id = a.patient_id
+           left join notas_cnt nc on nc.patient_id = a.patient_id
+           left join trat on trat.patient_id = a.patient_id
+           left join patient_photos f on f.patient_id = a.patient_id
+           left join clinic_insurances ci on ci.id = a.insurance_id and ci.clinic_id = a.clinic_id
+           order by (a.status = 'humano' and (not a.ia_bloqueada or um.direction = 'in')) desc,
+                    a.last_message_at desc""",
+        {"c": clinic_id, "agora": agora, "abertos": list(tratamentos.ABERTOS)},
+    ).fetchall()
+    for x in linhas:
+        x["tags"] = tratamentos.montar_tags(
+            x.pop("_realizadas"), x.pop("_abertos"), x.pop("_convenio"), x.pop("_nome_convenio")
+        )
+        runs = [(r.get("tools"), r.get("created_at")) for r in (x.pop("_runs") or [])]
+        x["handoff"] = copiloto.extrair_handoff(runs) if x["status"] == "humano" else None
+    return linhas
+
+
 @router.get("/clinics/{clinic_id}/patients/{patient_id}/conversation", summary="Conversa do paciente (histórico)")
 def conversa_do_paciente(clinic_id: UUID, patient_id: UUID, conn: Conn = Depends(get_conn)):
-    servico.carregar_clinica(conn, clinic_id)
+    servico.carregar_clinica_leitura(conn, clinic_id)
     p = conn.execute("select ia_bloqueada from patients where clinic_id = %s and id = %s", (clinic_id, patient_id)).fetchone()
     ia_bloqueada = bool(p[0]) if p else False
     c = _cur(conn).execute(
@@ -675,8 +760,15 @@ def conversa_do_paciente(clinic_id: UUID, patient_id: UUID, conn: Conn = Depends
         (clinic_id, patient_id),
     ).fetchone()
     if not c:
-        return {"conversa": None, "mensagens": [], "ia_bloqueada": ia_bloqueada}
-    return {"conversa": c, "mensagens": chat.historico(conn, c["id"], limite=200), "ia_bloqueada": ia_bloqueada}
+        return {"conversa": None, "mensagens": [], "ia_bloqueada": ia_bloqueada, "handoff": None}
+    handoff = copiloto.buscar_handoff(conn, clinic_id, c["id"]) if c["status"] == "humano" else None
+    return {"conversa": c, "mensagens": chat.historico(conn, c["id"], limite=200), "ia_bloqueada": ia_bloqueada, "handoff": handoff}
+
+
+@router.post("/clinics/{clinic_id}/conversations/{conversa_id}/sugerir", summary="Copiloto da equipe: resumo e sugestão de resposta")
+def sugerir_resposta_conversa(clinic_id: UUID, conversa_id: UUID, conn: Conn = Depends(get_conn)):
+    clinica = servico.carregar_clinica_leitura(conn, clinic_id)
+    return copiloto.sugerir_para_equipe(conn, clinica, conversa_id)
 
 
 def _mudar_atendimento(conn, clinic_id: UUID, conversa_id: UUID, status: str, evento: str) -> dict:

@@ -2,7 +2,7 @@
 // só no computador.
 import { useState, type ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
-import { CalendarDays, KanbanSquare, LayoutDashboard, LogOut, MessageCircleQuestion, MessageSquare, Monitor, Users } from 'lucide-react'
+import { CalendarDays, KanbanSquare, LayoutDashboard, LogOut, MessageCircleQuestion, MessagesSquare, Monitor, Send, Users } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import { useClinica } from '../lib/clinica'
 import { PergunteAssistente } from './PergunteAssistente'
@@ -10,9 +10,10 @@ import { Sino } from './Sino'
 
 const ABAS = [
   { to: '/', rotulo: 'Início', icone: LayoutDashboard },
+  { to: '/conversas', rotulo: 'Conversas', icone: MessagesSquare },
   { to: '/crm', rotulo: 'CRM', icone: KanbanSquare },
   { to: '/agenda', rotulo: 'Agenda', icone: CalendarDays },
-  { to: '/mensagens', rotulo: 'Mensagens', icone: MessageSquare },
+  { to: '/mensagens', rotulo: 'Envios', icone: Send },
   { to: '/clientes', rotulo: 'Clientes', icone: Users },
 ]
 
@@ -56,11 +57,11 @@ export function TopoCelular() {
 
 export function BarraCelular() {
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-line bg-surface"
+    <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-line bg-surface"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
       {ABAS.map(({ to, rotulo, icone: Icone }) => (
         <NavLink key={to} to={to} end={to === '/'}
-          className={({ isActive }) => `flex flex-col items-center gap-0.5 py-2 text-[11px] ${isActive ? 'text-primary' : 'text-muted'}`}>
+          className={({ isActive }) => `flex flex-col items-center gap-0.5 py-2 text-[10px] ${isActive ? 'text-primary' : 'text-muted'}`}>
           <Icone className="size-5" />
           {rotulo}
         </NavLink>
