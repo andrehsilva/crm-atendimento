@@ -342,10 +342,12 @@ export type AdminClinica = {
 }
 
 export type InstrucoesDns = {
-  alvo_cname: string
+  alvo_cname: string | null
+  cloudflare_proxy?: boolean
   ip_servidor: string | null
   ips_servidor: string[]
   eh_subdominio: boolean
+  eh_ddns?: boolean
   registro_recomendado: 'CNAME' | 'A'
   nome_registro: string
   valor_recomendado: string
@@ -355,6 +357,7 @@ export type VerificacaoDns = {
   dominio: string
   resolvido: boolean
   apontado: boolean
+  https_ativo?: boolean
   ips_encontrados: string[]
   instrucoes: InstrucoesDns
   mensagem: string

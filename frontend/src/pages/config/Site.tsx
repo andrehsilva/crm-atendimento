@@ -261,7 +261,9 @@ function SecaoEnderecoSite({
   const urlPadrao = estado.url_padrao || estado.url
   const dns = statusDns?.instrucoes ?? estado.dns
   const domLimpo = dominio.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/+$/, '')
-  const digitouRaiz = Boolean(domLimpo) && !domLimpo.startsWith('www.') && domLimpo.split('.').length <= (domLimpo.endsWith('.br') ? 3 : 2)
+  const ehDdns = Boolean(dns?.eh_ddns) || /\.(duckdns\.org|ddns\.net|hopto\.org|zapto\.org|myftp\.org)$/.test(domLimpo)
+  const digitouRaiz = Boolean(domLimpo) && !ehDdns && !domLimpo.startsWith('www.') && domLimpo.split('.').length <= (domLimpo.endsWith('.br') ? 3 : 2)
+  const ipAlvo = dns?.ip_servidor ?? 'IP público da VPS'
 
   return (
     <Secao
@@ -352,6 +354,7 @@ function SecaoEnderecoSite({
               </label>
               <Entrada
                 id="campo-dominio-site"
+                className="w-full"
                 disabled={!podeEditar || salvarDominio.isPending}
                 value={dominio}
                 onChange={(ev) => setDominio(ev.target.value)}
@@ -399,7 +402,9 @@ function SecaoEnderecoSite({
           {dns && (
             <div className="rounded-xl border border-line bg-surface p-3.5 text-xs">
               <p className="mb-2 font-semibold text-text">
-                Como configurar no seu provedor de domínio (Registro.br, Hostinger, GoDaddy, Cloudflare):
+                {ehDdns
+                  ? 'Como configurar no painel de DNS dinâmico (ex.: DuckDNS):'
+                  : 'Como configurar no seu provedor de domínio (Registro.br, Hostinger, GoDaddy, Cloudflare):'}
               </p>
               <div className="overflow-x-auto">
                 <table className="w-full text-left">
@@ -412,24 +417,52 @@ function SecaoEnderecoSite({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line font-mono">
-                    <tr className={!digitouRaiz ? 'font-semibold text-text' : 'text-muted'}>
-                      <td className="py-2 pr-4 font-sans">Subdomínio (recomendado)</td>
-                      <td className="py-2 pr-4">CNAME</td>
-                      <td className="py-2 pr-4">{estado.dominio_proprio && dns.eh_subdominio ? dns.nome_registro : 'www'}</td>
-                      <td className="py-2 break-all">{dns.alvo_cname}</td>
-                    </tr>
-                    <tr className={digitouRaiz ? 'font-semibold text-text' : 'text-muted'}>
-                      <td className="py-2 pr-4 font-sans">Domínio raiz (sem www)</td>
-                      <td className="py-2 pr-4">{dns.ip_servidor ? 'A' : 'CNAME / ALIAS'}</td>
-                      <td className="py-2 pr-4">@</td>
-                      <td className="py-2 break-all">{dns.ip_servidor ?? dns.alvo_cname}</td>
-                    </tr>
+                    {ehDdns ? (
+                      <tr className="font-semibold text-text">
+                        <td className="py-2 pr-4 font-sans">Endereço dinâmico (IPv4 direto)</td>
+                        <td className="py-2 pr-4">A (current ip)</td>
+                        <td className="py-2 pr-4">{domLimpo || dns.nome_registro}</td>
+                        <td className="py-2 break-all">{ipAlvo}</td>
+                      </tr>
+                    ) : dns.alvo_cname ? (
+                      <>
+                        <tr className={!digitouRaiz ? 'font-semibold text-text' : 'text-muted'}>
+                          <td className="py-2 pr-4 font-sans">Subdomínio (recomendado)</td>
+                          <td className="py-2 pr-4">CNAME</td>
+                          <td className="py-2 pr-4">{estado.dominio_proprio && dns.eh_subdominio ? dns.nome_registro : 'www'}</td>
+                          <td className="py-2 break-all">{dns.alvo_cname}</td>
+                        </tr>
+                        <tr className={digitouRaiz ? 'font-semibold text-text' : 'text-muted'}>
+                          <td className="py-2 pr-4 font-sans">Domínio raiz (sem www)</td>
+                          <td className="py-2 pr-4">{dns.ip_servidor ? 'A' : 'CNAME / ALIAS'}</td>
+                          <td className="py-2 pr-4">@</td>
+                          <td className="py-2 break-all">{dns.ip_servidor ?? dns.alvo_cname}</td>
+                        </tr>
+                      </>
+                    ) : (
+                      <>
+                        <tr className={!digitouRaiz ? 'font-semibold text-text' : 'text-muted'}>
+                          <td className="py-2 pr-4 font-sans">Subdomínio (com www)</td>
+                          <td className="py-2 pr-4">A</td>
+                          <td className="py-2 pr-4">{estado.dominio_proprio && dns.eh_subdominio ? dns.nome_registro : 'www'}</td>
+                          <td className="py-2 break-all">{ipAlvo}</td>
+                        </tr>
+                        <tr className={digitouRaiz ? 'font-semibold text-text' : 'text-muted'}>
+                          <td className="py-2 pr-4 font-sans">Domínio raiz (sem www)</td>
+                          <td className="py-2 pr-4">A</td>
+                          <td className="py-2 pr-4">@</td>
+                          <td className="py-2 break-all">{ipAlvo}</td>
+                        </tr>
+                      </>
+                    )}
                   </tbody>
                 </table>
               </div>
-              <p className="mt-2 text-muted">
-                Dica: se cadastrar as duas entradas (<span className="font-mono">@</span> e <span className="font-mono">www</span>), o sistema redireciona automaticamente para o endereço principal salvo aqui.
-              </p>
+              {!ehDdns && (
+                <p className="mt-2 text-muted">
+                  Dica: se cadastrar as duas entradas (<span className="font-mono">@</span> e <span className="font-mono">www</span>), o sistema redireciona automaticamente para o endereço principal salvo aqui.
+                </p>
+              )}
             </div>
           )}
         </div>

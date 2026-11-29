@@ -128,6 +128,8 @@ def test_instrucoes_e_verificacao_dns_subdominio_vs_raiz(monkeypatch):
         }.get(host, []),
     )
 
+    monkeypatch.setattr(D, "_sondar_dominio_http", lambda dom, ips: (False, False))
+
     inst_sub = D.instrucoes_dns("www.clinicarodrigues.odo.br")
     assert inst_sub["eh_subdominio"] is True
     assert inst_sub["registro_recomendado"] == "CNAME"
@@ -149,6 +151,49 @@ def test_instrucoes_e_verificacao_dns_subdominio_vs_raiz(monkeypatch):
 
     sem_dns = D.verificar_dns("ainda-nao-existe.com.br")
     assert sem_dns["resolvido"] is False and sem_dns["apontado"] is False
+
+
+def test_cloudflare_proxy_e_duckdns_usam_ip_real_da_vps_e_checagem_http(monkeypatch):
+    monkeypatch.setattr(
+        D,
+        "get_settings",
+        lambda: SimpleNamespace(
+            frontend_origin="https://temhorario.sacadaweb.com.br",
+            public_base_url="https://temhorario.sacadaweb.com.br",
+            site_base_url="https://temhorario.sacadaweb.com.br/site",
+            site_dns_alvo="",
+            site_dns_ip="",
+        ),
+    )
+    monkeypatch.setattr(
+        D,
+        "_resolver_ips",
+        lambda host: {
+            "temhorario.sacadaweb.com.br": ["104.21.94.165", "172.67.138.21"],
+            "paulagarbellini.duckdns.org": ["177.52.83.84"],
+        }.get(host, []),
+    )
+    monkeypatch.setattr(D, "_descobrir_ip_publico_vps", lambda: "185.199.108.40")
+    monkeypatch.setattr(D, "_sondar_dominio_http", lambda dom, ips: (False, False))
+
+    inst = D.instrucoes_dns("paulagarbellini.duckdns.org")
+    assert inst["cloudflare_proxy"] is True
+    assert inst["alvo_cname"] is None
+    assert inst["eh_ddns"] is True
+    assert inst["registro_recomendado"] == "A"
+    assert inst["ip_servidor"] == "185.199.108.40"
+    assert "104.21.94.165" not in inst["ips_servidor"]
+
+    # Antes de apontar para o IP da VPS: avisa o IP real da VPS (nunca o IP da Cloudflare)
+    res_pendente = D.verificar_dns("paulagarbellini.duckdns.org")
+    assert res_pendente["apontado"] is False
+    assert "185.199.108.40" in res_pendente["mensagem"]
+    assert "104.21.94.165" not in res_pendente["mensagem"]
+
+    # Quando /.well-known/isis-domain-check já responde no nosso servidor via HTTPS
+    monkeypatch.setattr(D, "_sondar_dominio_http", lambda dom, ips: (True, True))
+    res_ok = D.verificar_dns("paulagarbellini.duckdns.org")
+    assert res_ok["apontado"] is True and res_ok["https_ativo"] is True
 
 
 def test_isolamento_estrito_host_proprio_serve_apenas_o_site_e_mantem_padrao(monkeypatch):
@@ -317,6 +362,7 @@ def test_permissoes_painel_clinica_e_super_admin(monkeypatch):
         },
     )
     monkeypatch.setattr(D, "_resolver_ips", lambda host: ["203.0.113.10"])
+    monkeypatch.setattr(D, "_sondar_dominio_http", lambda dom, ips: (False, False))
 
     usuario_atual: dict[str, Usuario] = {}
 

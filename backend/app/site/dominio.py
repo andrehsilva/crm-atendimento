@@ -17,6 +17,7 @@ from urllib.parse import urlparse
 from uuid import UUID
 
 from fastapi import Request
+import httpx
 from psycopg import errors
 from psycopg.types.json import Jsonb
 
@@ -30,6 +31,30 @@ _DOMINIO_ASCII_RE = re.compile(
 )
 _TLD_RE = re.compile(r"\.(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59})$")
 _SUFIXOS_INTERNOS = (".local", ".internal", ".localhost")
+_SUFIXOS_DDNS = (".duckdns.org", ".ddns.net", ".hopto.org", ".zapto.org", ".myftp.org")
+
+# Faixas IPv4 públicas oficiais do proxy da Cloudflare (nuvem laranja).
+# Domínios externos de clientes NUNCA devem apontar registro A para esses IPs (gera Erro 1000/1001 na Cloudflare).
+_REDES_CLOUDFLARE = tuple(
+    ipaddress.ip_network(cidr)
+    for cidr in (
+        "173.245.48.0/20",
+        "103.21.244.0/22",
+        "103.22.200.0/22",
+        "103.31.4.0/22",
+        "141.101.64.0/18",
+        "108.162.192.0/18",
+        "190.93.240.0/20",
+        "188.114.96.0/20",
+        "197.234.240.0/22",
+        "198.41.128.0/17",
+        "162.158.0.0/15",
+        "104.16.0.0/13",
+        "104.24.0.0/14",
+        "172.64.0.0/13",
+        "131.0.72.0/22",
+    )
+)
 
 # Sufixos compostos comuns no Brasil para distinguir raiz (@) de subdomínio (www, agenda, etc.)
 _SUFIXOS_BR_DUPLOS = {
@@ -56,6 +81,9 @@ def hosts_da_plataforma() -> set[str]:
     """Hosts pertencentes à própria plataforma (painel, API, dev e testes)."""
     s = get_settings()
     hosts = {"localhost", "127.0.0.1", "::1", "0.0.0.0", "testserver"}
+    alvo_extra = (getattr(s, "site_dns_alvo", "") or "").strip().lower().rstrip(".")
+    if alvo_extra:
+        hosts.add(alvo_extra)
     for bruto in (s.frontend_origin, s.public_base_url, s.site_base_url):
         h = _host_de_url(bruto)
         if h:
@@ -205,8 +233,59 @@ def _resolver_ips(host: str) -> list[str]:
     return [ip for ip in ips if not ip.startswith("127.")]
 
 
+def _eh_ip_cloudflare(ip: str) -> bool:
+    try:
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    return addr.version == 4 and any(addr in rede for rede in _REDES_CLOUDFLARE)
+
+
+def _descobrir_ip_publico_vps() -> str | None:
+    """Descobre o IPv4 público real da própria VPS quando o domínio principal usa proxy Cloudflare."""
+    for url in ("https://checkip.amazonaws.com", "https://api4.ipify.org"):
+        try:
+            r = httpx.get(url, timeout=2.0, follow_redirects=False)
+            if r.status_code == 200:
+                candidato = r.text.strip()
+                addr = ipaddress.ip_address(candidato)
+                if addr.version == 4 and addr.is_global and not _eh_ip_cloudflare(candidato):
+                    return candidato
+        except (httpx.HTTPError, ValueError):
+            continue
+    return None
+
+
+def _sondar_dominio_http(dominio: str, ips_dom: list[str]) -> tuple[bool, bool]:
+    """Testa /.well-known/isis-domain-check para confirmar se o domínio já chega neste backend (HTTPS/HTTP)."""
+    if not ips_dom:
+        return False, False
+    try:
+        if not all(ipaddress.ip_address(ip).is_global for ip in ips_dom):
+            return False, False
+    except ValueError:
+        return False, False
+
+    for esquema, eh_https in (("https", True), ("http", False)):
+        try:
+            r = httpx.get(
+                f"{esquema}://{dominio}/.well-known/isis-domain-check",
+                timeout=2.5,
+                follow_redirects=False,
+            )
+            if r.status_code == 200:
+                dados = r.json()
+                if isinstance(dados, dict) and dados.get("ok") is True and dados.get("dominio") == dominio:
+                    return True, eh_https
+        except (httpx.HTTPError, ValueError):
+            continue
+    return False, False
+
+
 def _classificar_subdominio(dominio: str) -> tuple[bool, str]:
     """Devolve (eh_subdominio, nome_registro_dns) — ex.: ('www.clinica.com.br') -> (True, 'www'), ('clinica.com.br') -> (False, '@')."""
+    if dominio.endswith(_SUFIXOS_DDNS):
+        return False, dominio
     partes = dominio.split(".")
     tem_sufixo_duplo = any(dominio.endswith(suf) for suf in _SUFIXOS_BR_DUPLOS)
     partes_raiz = 3 if tem_sufixo_duplo else 2
@@ -217,29 +296,50 @@ def _classificar_subdominio(dominio: str) -> tuple[bool, str]:
 
 def instrucoes_dns(dominio: str | None = None) -> dict:
     """Retorna os dados de apontamento DNS (CNAME e/ou A) para exibir no painel."""
-    alvo = _alvo_plataforma()
-    ips_srv = cache.memo(f"dns_plataforma:{alvo}", 300.0, lambda: _resolver_ips(alvo))
+    s = get_settings()
+    alvo_cfg = (getattr(s, "site_dns_alvo", "") or "").strip().lower().rstrip(".")
+    ip_cfg = (getattr(s, "site_dns_ip", "") or "").strip()
+
+    alvo = alvo_cfg or _alvo_plataforma()
+    ips_alvo = cache.memo(f"dns_plataforma:{alvo}", 300.0, lambda: _resolver_ips(alvo))
+    cloudflare_proxy = bool(ips_alvo) and all(_eh_ip_cloudflare(ip) for ip in ips_alvo)
+
+    if ip_cfg and _eh_ip(ip_cfg):
+        ips_srv = [ip_cfg]
+    elif cloudflare_proxy:
+        ip_vps = cache.memo("dns_ip_publico_vps", 3600.0, _descobrir_ip_publico_vps)
+        ips_srv = [ip_vps] if ip_vps else []
+    else:
+        ips_srv = ips_alvo
+
     ip_principal = ips_srv[0] if ips_srv else None
 
     if not dominio:
+        usar_a = cloudflare_proxy
         return {
-            "alvo_cname": alvo,
+            "alvo_cname": None if cloudflare_proxy else alvo,
+            "cloudflare_proxy": cloudflare_proxy,
             "ip_servidor": ip_principal,
             "ips_servidor": ips_srv,
             "eh_subdominio": True,
-            "registro_recomendado": "CNAME",
+            "eh_ddns": False,
+            "registro_recomendado": "A" if usar_a else "CNAME",
             "nome_registro": "www",
-            "valor_recomendado": alvo,
+            "valor_recomendado": (ip_principal or "IP da sua VPS") if usar_a else alvo,
         }
 
+    eh_ddns = dominio.endswith(_SUFIXOS_DDNS)
     eh_sub, nome_reg = _classificar_subdominio(dominio)
-    tipo = "CNAME" if eh_sub else "A"
-    valor = alvo if eh_sub else (ip_principal or alvo)
+    usar_a = cloudflare_proxy or eh_ddns or not eh_sub
+    tipo = "A" if usar_a else "CNAME"
+    valor = (ip_principal or "IP da sua VPS") if usar_a else alvo
     return {
-        "alvo_cname": alvo,
+        "alvo_cname": None if cloudflare_proxy else alvo,
+        "cloudflare_proxy": cloudflare_proxy,
         "ip_servidor": ip_principal,
         "ips_servidor": ips_srv,
         "eh_subdominio": eh_sub,
+        "eh_ddns": eh_ddns,
         "registro_recomendado": tipo,
         "nome_registro": nome_reg,
         "valor_recomendado": valor,
@@ -247,7 +347,7 @@ def instrucoes_dns(dominio: str | None = None) -> dict:
 
 
 def verificar_dns(dominio: str | None) -> dict:
-    """Consulta o DNS público ao vivo para checar se o domínio já aponta para a plataforma."""
+    """Consulta o DNS público e testa alcance HTTP para checar se o domínio já aponta para a VPS."""
     dom = validar_dominio(dominio)
     if not dom:
         raise AgendaError("DADOS_INVALIDOS", "Nenhum domínio personalizado configurado para verificar.")
@@ -261,34 +361,61 @@ def verificar_dns(dominio: str | None) -> dict:
             "dominio": dom,
             "resolvido": False,
             "apontado": False,
+            "https_ativo": False,
             "ips_encontrados": [],
             "instrucoes": inst,
             "mensagem": (
                 f"Ainda não encontramos apontamento DNS para {dom}. "
-                f"Crie o registro {inst['registro_recomendado']} ({inst['nome_registro']} → {inst['valor_recomendado']}) "
+                f"Configure {inst['registro_recomendado']} ({inst['nome_registro']} → {inst['valor_recomendado']}) "
                 "no seu provedor de domínio e aguarde alguns minutos."
             ),
+        }
+
+    chegou_no_servidor, https_ok = _sondar_dominio_http(dom, ips_dom)
+    if chegou_no_servidor:
+        msg = (
+            f"Tudo pronto! {dom} já está apontado e respondendo com HTTPS seguro neste servidor."
+            if https_ok
+            else f"DNS apontado e chegando ao servidor ({', '.join(ips_dom)}). Ative o HTTPS deste domínio no painel do servidor (Easypanel)."
+        )
+        return {
+            "dominio": dom,
+            "resolvido": True,
+            "apontado": True,
+            "https_ativo": https_ok,
+            "ips_encontrados": ips_dom,
+            "instrucoes": inst,
+            "mensagem": msg,
         }
 
     if ips_srv:
         apontado = bool(set(ips_dom) & ips_srv)
         if apontado:
-            msg = f"DNS apontado corretamente ({', '.join(ips_dom)})."
+            msg = (
+                f"DNS apontado corretamente para o IP do servidor ({', '.join(ips_dom)}). "
+                "Para concluir o cadeado HTTPS, adicione este domínio em Domínios (porta 8000) no Easypanel e garanta que o site esteja publicado."
+            )
         else:
             msg = (
                 f"O domínio {dom} está respondendo em {', '.join(ips_dom)}, "
-                f"mas o servidor da plataforma responde em {', '.join(sorted(ips_srv))}. "
-                "Ajuste o apontamento DNS ou aguarde a propagação."
+                f"mas o IP real do servidor é {', '.join(sorted(ips_srv))}. "
+                f"Aponte para {', '.join(sorted(ips_srv))} e aguarde a propagação."
             )
     else:
-        # Ambiente local de desenvolvimento (alvo localhost sem IP público): informa resolução DNS encontrada
-        apontado = True
-        msg = f"Domínio resolve para {', '.join(ips_dom)} (ambiente local sem IP público de comparação)."
+        apontado = not any(_eh_ip_cloudflare(ip) for ip in ips_dom)
+        if apontado:
+            msg = f"Domínio resolve para {', '.join(ips_dom)}."
+        else:
+            msg = (
+                f"O domínio {dom} está apontando para um IP de proxy da Cloudflare ({', '.join(ips_dom)}) "
+                "e ainda não responde neste servidor. Aponte para o IP real da sua VPS."
+            )
 
     return {
         "dominio": dom,
         "resolvido": True,
         "apontado": apontado,
+        "https_ativo": False,
         "ips_encontrados": ips_dom,
         "instrucoes": inst,
         "mensagem": msg,

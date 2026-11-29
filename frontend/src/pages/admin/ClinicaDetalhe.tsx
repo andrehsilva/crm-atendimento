@@ -298,6 +298,7 @@ function DominioSiteAdmin({ clinicId }: { clinicId: string }) {
               </label>
               <Entrada
                 id={`dom-admin-${clinicId}`}
+                className="w-full"
                 value={dominio}
                 onChange={(ev) => setDominio(ev.target.value)}
                 placeholder="Ex.: www.clinicarodrigues.com.br"
@@ -340,8 +341,17 @@ function DominioSiteAdmin({ clinicId }: { clinicId: string }) {
           <div className="rounded-xl border border-line bg-surface p-3 text-xs text-muted">
             <div className="font-medium text-text">Instruções DNS para o cliente:</div>
             <div className="mt-1 font-mono">
-              • Subdomínio (www): CNAME → {dns.alvo_cname}
-              <br />• Raiz (@): {dns.ip_servidor ? `A → ${dns.ip_servidor}` : `CNAME/ALIAS → ${dns.alvo_cname}`}
+              {dns.alvo_cname ? (
+                <>
+                  • Subdomínio (www): CNAME → {dns.alvo_cname}
+                  <br />• Raiz (@): {dns.ip_servidor ? `A → ${dns.ip_servidor}` : `CNAME/ALIAS → ${dns.alvo_cname}`}
+                </>
+              ) : (
+                <>
+                  • Subdomínio (www): A → {dns.ip_servidor ?? 'IP público da VPS'}
+                  <br />• Raiz (@) / DuckDNS: A → {dns.ip_servidor ?? 'IP público da VPS'}
+                </>
+              )}
             </div>
           </div>
 

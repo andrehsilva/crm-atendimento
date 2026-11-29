@@ -52,6 +52,11 @@ class Settings(BaseSettings):
     # Etapa 11 — site de apresentação: endereço público onde fica <base>/<clinica>.
     # Em dev, o painel (Vite) repassa /site para o backend. Em produção: https://<dominio> (Q50).
     site_base_url: str = "http://localhost:5173/site"
+    # Issue #12 — opcionais quando o domínio principal passa por proxy Cloudflare (nuvem laranja):
+    # site_dns_alvo: subdomínio com nuvem cinza (ex.: sites.seudominio.com.br) para CNAME de clientes
+    # site_dns_ip: IPv4 real da VPS para registros A (se vazio, o backend descobre automaticamente)
+    site_dns_alvo: str = ""
+    site_dns_ip: str = ""
 
     # Etapa 8B — produção
     chat_teste: bool | None = None  # chat web de TESTE (D15) aberto? Padrão: só em dev (em produção expõe conversas)
