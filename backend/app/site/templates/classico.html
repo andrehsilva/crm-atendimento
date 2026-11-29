@@ -1,5 +1,5 @@
 {% extends "_base.html" %}
-{% from "_partes.html" import botao_zap, marca, retrato, como_chegar, carrossel %}
+{% from "_partes.html" import botao_zap, marca, retrato, como_chegar, conteudo_sobre, carrossel, icone_seta, icone_zap %}
 
 {% block fontes %}
   @font-face { font-family: "Fraunces"; src: url("/site/_estatico/fontes/fraunces.woff2") format("woff2");
@@ -7,150 +7,387 @@
 {% endblock %}
 
 {% block estilo %}
-  /* Elegante — "capa de revista": metade da tela é o retrato (ou o carrossel da equipe), metade é texto sóbrio. */
-  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  /* Elegante — editorial de clínica boutique: papel marfim suave, retrato emoldurado e tipografia serifada equilibrada. */
+  :root {
+    --papel: #faf9f6;
+    --superficie: #ffffff;
+    --areia: #f3f0e8;
+    --linha: #e6e2d8;
+    --raio-botao: 999px;
+  }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--papel); }
   h1, h2, h3, .serifa { font-family: "Fraunces", Georgia, serif; font-optical-sizing: auto; }
-  .barra { border-bottom: 1px solid var(--linha); }
-  .barra .envelope { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 0; }
-  .barra .nome { display: flex; align-items: center; gap: 12px; font-family: "Fraunces", Georgia, serif; font-size: var(--t2); font-weight: 600; }
 
-  .capa { display: grid; min-height: min(calc(100vh - 77px), 860px); }
-  @media (min-width: 900px) { .capa { grid-template-columns: 1.05fr 1fr; } }
-  .retratos { position: relative; background: var(--cor); color: #fff; min-height: 520px; }
-  @media (max-width: 899px) { .retratos { min-height: 0; } }
-  .retratos .carrossel, .retratos .trilho { height: 100%; }
-  .quadro { position: relative; height: 100%; min-height: 520px; }
-  @media (max-width: 899px) { .quadro { min-height: 0; aspect-ratio: 4 / 5; } }
-  .quadro .foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  .quadro .foto.monograma { display: grid; place-items: center; background: var(--cor); }
-  .monograma span { font-family: "Fraunces", Georgia, serif; font-size: clamp(7rem, 16vw, 13rem); font-weight: 300; color: rgb(255 255 255 / .9); letter-spacing: -.04em; }
-  /* Legenda sobre a foto: véu escuro garante a leitura do texto branco */
-  .quadro figcaption { position: absolute; inset: auto 0 0 0; padding: 120px clamp(20px, 4vw, 48px) 92px;
-                       background: linear-gradient(to top, rgb(10 10 12 / .78), rgb(10 10 12 / 0)); }
-  .quadro figcaption strong { display: block; font-family: "Fraunces", Georgia, serif; font-size: clamp(var(--t3), 3vw, var(--t4)); font-weight: 500; line-height: 1.1; }
-  .quadro figcaption span { display: block; margin-top: 6px; font-size: var(--t1); font-weight: 600; opacity: .95; }
-  .retratos .controles { position: absolute; left: clamp(20px, 4vw, 48px); right: clamp(20px, 4vw, 48px); bottom: 24px; margin: 0; color: #fff; }
+  /* Cabeçalho fixo translúcido */
+  .barra { position: sticky; top: 0; z-index: 35; background: rgb(250 249 246 / .88); backdrop-filter: blur(14px);
+           -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--linha); }
+  .barra .envelope { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 14px 0; }
+  .barra .nome { display: inline-flex; align-items: center; gap: 12px; font-family: "Fraunces", Georgia, serif;
+                 font-size: 1.25rem; font-weight: 500; color: var(--tinta); text-decoration: none; letter-spacing: -.015em; }
+  .barra .menu { display: none; align-items: center; gap: 26px; font-size: .9375rem; font-weight: 500; }
+  .barra .menu a { color: var(--tinta-2); text-decoration: none; }
+  .barra .menu a:hover { color: var(--tinta); }
+  .barra .cta-topo { display: none; }
+  @media (min-width: 860px) {
+    .barra .menu { display: flex; }
+    .barra .cta-topo { display: inline-flex; }
+  }
 
-  .texto { display: flex; flex-direction: column; justify-content: center; padding: clamp(48px, 7vw, 96px) clamp(20px, 6vw, 88px); }
-  .texto .local { font-family: "Fraunces", Georgia, serif; font-style: italic; color: var(--cor-escura); font-size: var(--t2); }
-  .texto h1 { margin-top: 12px; font-size: clamp(var(--t5), 6vw, var(--t7)); font-weight: 400; letter-spacing: -.03em; line-height: 1.02; }
-  .texto .apres { margin-top: 24px; font-size: var(--t2); line-height: 1.5; color: var(--tinta-2); max-width: 32ch; }
-  .texto .botao { margin-top: 34px; align-self: flex-start; --raio-botao: 2px; letter-spacing: .01em; }
-  .hoje { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--linha); display: flex; flex-wrap: wrap; gap: 4px 18px; color: var(--tinta-2); font-variant-numeric: tabular-nums; }
-  .hoje strong { color: var(--tinta); }
+  /* Hero editorial */
+  .capa { padding: clamp(36px, 6vw, 76px) 0 clamp(52px, 8vw, 96px); border-bottom: 1px solid var(--linha);
+          background: radial-gradient(circle at 85% 15%, var(--cor-suave) 0%, transparent 52%); }
+  .capa-grade { display: grid; gap: clamp(36px, 5vw, 72px); align-items: center; }
+  @media (min-width: 920px) { .capa-grade { grid-template-columns: 1.08fr .92fr; } }
 
-  .secao { padding: clamp(64px, 9vw, 120px) 0; }
-  .secao h2 { font-size: clamp(var(--t4), 5vw, var(--t6)); font-weight: 400; letter-spacing: -.025em; margin-bottom: 40px; }
-  .lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 0 72px; }
-  @media (min-width: 820px) { .lista { grid-template-columns: 1fr 1fr; } }
-  .lista li { border-top: 1px solid var(--tinta); padding: 22px 0 26px; }
-  .lista .topo { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
-  .lista h3 { font-size: var(--t3); font-weight: 400; letter-spacing: -.01em; }
-  .lista .valor { color: var(--tinta-2); font-variant-numeric: tabular-nums; white-space: nowrap; font-size: var(--t0); }
-  .lista p { margin-top: 6px; color: var(--tinta-2); font-size: var(--t0); max-width: 44ch; }
+  .texto .local { display: inline-flex; align-items: center; gap: 10px; font-family: "Fraunces", Georgia, serif;
+                  font-style: italic; color: var(--cor-escura); font-size: var(--t1); }
+  .texto .local::before { content: ""; width: 28px; height: 1.5px; background: var(--cor); display: inline-block; }
+  .texto h1 { margin-top: 16px; font-size: clamp(2.4rem, 5.2vw, 4.25rem); font-weight: 400; letter-spacing: -.03em; line-height: 1.04; }
+  .texto .apres { margin-top: 22px; font-size: clamp(1.0625rem, 1.4vw, 1.25rem); line-height: 1.62; color: var(--tinta-2); max-width: 44ch; }
+  .acoes-topo { margin-top: 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; }
+  .link-sec { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 1rem; color: var(--tinta);
+              text-decoration: none; padding: 8px 2px; border-bottom: 1.5px solid var(--tinta); }
+  .link-sec:hover { color: var(--cor-escura); border-color: var(--cor-escura); }
+  .link-sec svg { width: 16px; height: 16px; }
 
-  .sobre p { font-family: "Fraunces", Georgia, serif; font-size: clamp(var(--t2), 2.6vw, var(--t3)); line-height: 1.45; max-width: 36ch;
-             font-weight: 300; white-space: pre-line; }
-  /* Galeria: foto maior à esquerda e as outras em coluna, legendas em itálico */
-  .galeria { display: grid; gap: 14px; grid-template-columns: repeat(2, 1fr); }
+  .hoje { margin-top: 34px; padding: 14px 18px; border-radius: 16px; background: var(--superficie); border: 1px solid var(--linha);
+          display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: var(--t-1);
+          color: var(--tinta-2); font-variant-numeric: tabular-nums; box-shadow: 0 4px 18px rgb(22 24 29 / .03); }
+  .ponto-status { width: 8px; height: 8px; border-radius: 50%; background: #16a34a; flex: none; }
+  .ponto-status.fechado { background: var(--tinta-3); }
+  .hoje strong { color: var(--tinta); font-weight: 600; }
+  .hoje a { font-weight: 600; text-decoration: none; }
+  .hoje a:hover { text-decoration: underline; }
+
+  /* Retrato emoldurado (quando há foto) */
+  .moldura { position: relative; width: min(460px, 100%); justify-self: center; }
+  .moldura::before { content: ""; position: absolute; inset: 14px -12px -12px 14px; border-radius: 26px;
+                     background: var(--cor-suave); border: 1px solid var(--cor-borda); z-index: 0; }
+  @media (max-width: 600px) { .moldura::before { inset: 10px -6px -8px 10px; } }
+  .moldura-interna { position: relative; z-index: 1; }
+  .quadro { position: relative; margin: 0; border-radius: 22px; overflow: hidden; background: var(--superficie);
+            border: 1px solid var(--linha); box-shadow: 0 20px 48px -16px rgb(22 24 29 / .16); }
+  .quadro .foto { width: 100%; aspect-ratio: 4 / 4.8; object-fit: cover; object-position: center 16%; }
+  .quadro .foto.monograma { display: grid; place-items: center; background: linear-gradient(145deg, var(--cor-suave), var(--cor-media)); }
+  .quadro .monograma span { font-family: "Fraunces", Georgia, serif; font-size: clamp(4.5rem, 10vw, 6.5rem); font-weight: 400;
+                            color: var(--cor-escura); letter-spacing: -.03em; }
+  .quadro figcaption { position: absolute; left: 14px; right: 14px; bottom: 14px; padding: 14px 18px; border-radius: 16px;
+                       background: rgb(255 255 255 / .94); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+                       border: 1px solid rgb(230 226 216 / .9); color: var(--tinta); box-shadow: 0 8px 24px rgb(0 0 0 / .08); }
+  .quadro figcaption strong { display: block; font-family: "Fraunces", Georgia, serif; font-size: 1.25rem; font-weight: 500; line-height: 1.2; }
+  .quadro figcaption span { display: block; margin-top: 3px; font-size: var(--t-1); font-weight: 600; color: var(--cor-escura); }
+  .moldura .controles { color: var(--tinta); justify-content: center; margin-top: 18px; }
+
+  /* Cartão vitrine editorial (quando a clínica ainda não subiu foto da equipe) */
+  .vitrine { position: relative; z-index: 1; background: var(--superficie); border: 1px solid var(--linha); border-radius: 24px;
+             padding: clamp(24px, 4vw, 36px); box-shadow: 0 20px 48px -18px rgb(22 24 29 / .1); border-top: 4px solid var(--cor); }
+  .vitrine-rotulo { font-family: "Fraunces", Georgia, serif; font-style: italic; color: var(--cor-escura); font-size: var(--t0); }
+  .vitrine-equipe { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 14px; }
+  .vitrine-equipe li { display: flex; align-items: center; gap: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--linha); }
+  .vitrine-equipe li:last-child { border-bottom: 0; padding-bottom: 0; }
+  .vitrine-iniciais { width: 48px; height: 48px; border-radius: 14px; background: var(--cor-suave); color: var(--cor-escura);
+                      display: grid; place-items: center; font-family: "Fraunces", Georgia, serif; font-weight: 600; font-size: 1.125rem; flex: none; }
+  .vitrine-equipe strong { display: block; font-family: "Fraunces", Georgia, serif; font-weight: 500; font-size: 1.125rem; }
+  .vitrine-equipe span { display: block; font-size: var(--t-1); color: var(--tinta-2); }
+  .vitrine-rodape { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--linha); font-size: var(--t-1); color: var(--tinta-2);
+                    display: grid; gap: 6px; }
+  .vitrine-rodape strong { color: var(--tinta); }
+
+  /* Estrutura de seções */
+  .secao { padding: clamp(60px, 8vw, 108px) 0; border-bottom: 1px solid var(--linha); }
+  .secao:last-child { border-bottom: 0; }
+  .cabecalho-secao { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: clamp(32px, 4.5vw, 48px); }
+  .supertitulo { font-family: "Fraunces", Georgia, serif; font-style: italic; color: var(--cor-escura); font-size: var(--t0); display: block; margin-bottom: 8px; }
+  .secao h2 { font-size: clamp(2rem, 4vw, 3rem); font-weight: 400; letter-spacing: -.025em; line-height: 1.08; }
+
+  /* Sobre estruturado */
+  .sobre-grade { display: grid; gap: clamp(24px, 4vw, 64px); align-items: start; }
+  @media (min-width: 880px) { .sobre-grade { grid-template-columns: .36fr .64fr; } }
+  .sobre-corpo { display: grid; gap: 20px; }
+  .sobre-destaque { font-family: "Fraunces", Georgia, serif; font-size: clamp(1.25rem, 2.1vw, 1.625rem); line-height: 1.5;
+                    font-weight: 350; color: var(--tinta); max-width: 52ch; }
+  .sobre-paragrafo { font-size: var(--t1); line-height: 1.65; color: var(--tinta-2); max-width: 60ch; }
+  .sobre-subtitulo { font-size: var(--t1); font-weight: 500; color: var(--tinta); margin-top: 8px; }
+  .sobre-topicos { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 14px; }
+  @media (min-width: 640px) { .sobre-topicos { grid-template-columns: 1fr 1fr; } }
+  .sobre-topicos li { background: var(--superficie); border: 1px solid var(--linha); border-radius: 16px; padding: 18px 20px;
+                      display: grid; gap: 4px; align-content: start; }
+  .sobre-topicos strong { font-family: "Fraunces", Georgia, serif; font-weight: 500; font-size: 1.0625rem; color: var(--tinta); }
+  .sobre-topicos span { font-size: .95rem; line-height: 1.55; color: var(--tinta-2); }
+
+  /* Menu de procedimentos em cartões editoriais */
+  .lista-proc { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+  @media (min-width: 800px) { .lista-proc { grid-template-columns: 1fr 1fr; gap: 20px; } }
+  .lista-proc li { background: var(--superficie); border: 1px solid var(--linha); border-radius: 20px; padding: 24px 26px;
+                   display: flex; flex-direction: column; justify-content: space-between; gap: 16px;
+                   transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease; }
+  .lista-proc li:hover { border-color: var(--cor-borda); box-shadow: 0 14px 34px -16px rgb(22 24 29 / .12); transform: translateY(-2px); }
+  @media (prefers-reduced-motion: reduce) { .lista-proc li { transition: none; } .lista-proc li:hover { transform: none; } }
+  .proc-topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
+  .lista-proc h3 { font-size: 1.35rem; font-weight: 450; letter-spacing: -.015em; line-height: 1.2; }
+  .proc-valor { background: var(--cor-suave); color: var(--cor-escura); font-weight: 600; font-size: .85rem;
+                padding: 5px 11px; border-radius: 999px; font-variant-numeric: tabular-nums; white-space: nowrap; flex: none; }
+  .lista-proc p { margin-top: 8px; color: var(--tinta-2); font-size: .96875rem; line-height: 1.55; max-width: 48ch; }
+  .proc-acao { display: inline-flex; align-items: center; gap: 5px; align-self: flex-start; font-size: .9rem; font-weight: 600;
+               color: var(--cor-escura); text-decoration: none; }
+  .proc-acao:hover { text-decoration: underline; }
+  .proc-acao svg { width: 15px; height: 15px; }
+
+  /* Corpo clínico */
+  .grade-equipe { list-style: none; margin: 0; padding: 0; display: grid; gap: 20px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+  .grade-equipe li { background: var(--superficie); border: 1px solid var(--linha); border-radius: 20px; padding: 22px;
+                     display: flex; gap: 18px; align-items: flex-start; }
+  .equipe-avatar { width: 72px; height: 72px; border-radius: 18px; object-fit: cover; object-position: center 18%; flex: none; }
+  .equipe-avatar.monograma { display: grid; place-items: center; background: var(--cor-suave); color: var(--cor-escura);
+                             font-family: "Fraunces", Georgia, serif; font-size: 1.4rem; font-weight: 500; }
+  .grade-equipe h3 { font-size: 1.22rem; font-weight: 500; }
+  .equipe-esp { display: block; margin-top: 2px; font-size: var(--t-1); font-weight: 600; color: var(--cor-escura); }
+  .equipe-bio { margin-top: 8px; font-size: .9375rem; line-height: 1.55; color: var(--tinta-2); }
+
+  /* Galeria editorial */
+  .galeria { display: grid; gap: 16px; grid-template-columns: repeat(2, 1fr); }
   @media (min-width: 820px) { .galeria { grid-template-columns: repeat(3, 1fr); } .galeria figure:first-child { grid-row: span 2; grid-column: span 2; } }
-  .galeria figure { margin: 0; }
-  .galeria img { width: 100%; height: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+  .galeria figure { margin: 0; display: flex; flex-direction: column; }
+  .galeria-quadro { overflow: hidden; border-radius: 20px; border: 1px solid var(--linha); background: var(--superficie); flex: 1; }
+  .galeria img { width: 100%; height: 100%; aspect-ratio: 4 / 3; object-fit: cover; transition: transform .35s ease; }
+  .galeria figure:hover img { transform: scale(1.02); }
+  @media (prefers-reduced-motion: reduce) { .galeria img { transition: none; } .galeria figure:hover img { transform: none; } }
   .galeria figure:first-child img { aspect-ratio: auto; min-height: 100%; }
-  .galeria figcaption { margin-top: 8px; font-family: "Fraunces", Georgia, serif; font-style: italic; color: var(--tinta-2); font-size: var(--t0); }
-  .visita { background: #141518; color: #f3f3f5; }
-  .visita h2 { color: #fff; }
-  .visita .grade { display: grid; gap: 48px; }
-  @media (min-width: 820px) { .visita .grade { grid-template-columns: 1fr 1fr; gap: 96px; } }
-  .visita h3 { font-size: var(--t2); font-weight: 400; margin-bottom: 18px; color: #fff; }
-  .visita a { color: var(--cor-media); }
-  .horas { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  .horas th { text-align: left; font-weight: 500; padding: 11px 24px 11px 0; border-bottom: 1px solid #34353b; }
-  .horas td { padding: 11px 0; border-bottom: 1px solid #34353b; text-align: right; color: #c9cad0; }
-  .horas tr.agora th, .horas tr.agora td { color: #fff; font-weight: 700; }
-  .horas .fechado { color: #8b8d95; }
-  .visita .mapa, .visita .fone { margin-top: 12px; }
-  .rodape { border-top: 1px solid var(--linha); }
+  .galeria figcaption { margin-top: 9px; font-family: "Fraunces", Georgia, serif; font-style: italic; color: var(--tinta-2); font-size: .95rem; }
+
+  /* Visita e horários — tom editorial claro e acolhedor */
+  .visita { background: var(--areia); border-bottom: 0; }
+  .painel-visita { background: var(--superficie); border: 1px solid var(--linha); border-radius: 28px;
+                   padding: clamp(26px, 5vw, 52px); box-shadow: 0 20px 50px -24px rgb(22 24 29 / .1); }
+  .visita-grade { display: grid; gap: 40px; }
+  @media (min-width: 860px) { .visita-grade { grid-template-columns: 1.05fr .95fr; gap: 64px; } }
+  .visita h3 { font-size: 1.35rem; font-weight: 500; margin-bottom: 18px; color: var(--tinta); }
+  .horas { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: .96875rem; }
+  .horas th { text-align: left; font-weight: 500; padding: 11px 16px 11px 0; border-bottom: 1px solid var(--linha); color: var(--tinta); }
+  .horas td { padding: 11px 0; border-bottom: 1px solid var(--linha); text-align: right; color: var(--tinta-2); }
+  .horas tr:last-child th, .horas tr:last-child td { border-bottom: 0; }
+  .horas tr.agora th, .horas tr.agora td { color: var(--tinta); font-weight: 700; }
+  .selo-hoje { display: inline-block; margin-left: 8px; padding: 2px 9px; border-radius: 999px; background: var(--cor-suave);
+               color: var(--cor-escura); font-size: .75rem; font-weight: 700; vertical-align: middle; }
+  .horas .fechado { color: var(--tinta-3); }
+
+  .onde-caixa { display: flex; flex-direction: column; justify-content: space-between; gap: 24px; }
+  .end-texto { font-size: 1.125rem; line-height: 1.55; color: var(--tinta); }
+  .end-orientacao { margin-top: 12px; padding: 12px 16px; border-radius: 14px; background: var(--papel); border: 1px solid var(--linha);
+                    font-size: var(--t-1); color: var(--tinta-2); line-height: 1.5; }
+  .end-acoes { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 10px 18px; }
+  .link-mapa, .link-fone { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; font-size: .95rem;
+                           padding: 9px 15px; border-radius: 999px; background: var(--papel); border: 1px solid var(--linha);
+                           color: var(--tinta); text-decoration: none; }
+  .link-mapa:hover, .link-fone:hover { border-color: var(--cor-escura); color: var(--cor-escura); }
+  .link-mapa svg, .link-fone svg { width: 17px; height: 17px; color: var(--cor-escura); flex: none; }
+  .cta-final { padding-top: 20px; border-top: 1px solid var(--linha); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+  .cta-final p { font-size: var(--t-1); color: var(--tinta-2); }
+  .rodape { border-top: 1px solid var(--linha); background: var(--papel); }
 {% endblock %}
 
 {% block corpo %}
 <header class="barra">
-  <div class="envelope"><span class="nome">{{ marca(s, 40) }}{{ s.nome }}</span></div>
+  <div class="envelope">
+    <a class="nome" href="#topo">{{ marca(s, 38) }}<span>{{ s.nome }}</span></a>
+    {% if s.nav %}
+    <nav class="menu" aria-label="Seções do site">
+      {% for item in s.nav %}<a href="#{{ item.id }}">{{ item.rotulo }}</a>{% endfor %}
+    </nav>
+    {% endif %}
+    {{ botao_zap(s, 'Agendar', 'botao-compacto cta-topo') }}
+  </div>
 </header>
-<main>
-  <section class="capa" aria-labelledby="t-nome">
-    <div class="retratos">
-      {% if s.carrossel %}
-        {% call(p) carrossel(s.carrossel, 'Nossa equipe') %}
-        <figure class="quadro" style="margin:0">{{ retrato(p, 'foto') }}
-          <figcaption><strong>{{ p.nome }}</strong>{% if p.especialidade %}<span>{{ p.especialidade }}</span>{% endif %}</figcaption>
-        </figure>
-        {% endcall %}
+
+<main id="conteudo-principal">
+  <section class="capa" id="topo" aria-labelledby="t-nome">
+    <div class="envelope capa-grade">
+      <div class="texto">
+        <p class="local">{{ s.segmento }}{% if s.cidade %} · {{ s.cidade }}{% endif %}</p>
+        <h1 id="t-nome">{{ s.titulo }}</h1>
+        <p class="apres">{{ s.frase }}</p>
+        <div class="acoes-topo">
+          {{ botao_zap(s, 'Agendar pelo WhatsApp') }}
+          {% if 'procedimentos' in s.ordem %}
+          <a class="link-sec" href="#sec-procedimentos">Ver procedimentos {{ icone_seta() }}</a>
+          {% endif %}
+        </div>
+        {% set hoje = s.horarios[s.hoje] %}
+        <div class="hoje">
+          <span class="ponto-status{% if not hoje.faixas %} fechado{% endif %}" aria-hidden="true"></span>
+          <strong>Hoje</strong>
+          <span>{{ ('aberto das ' ~ hoje.lista | join(' e das ')) if hoje.faixas else 'fechado no momento' }}</span>
+          {% if 'visita' in s.ordem %}<span>·</span><a href="#sec-visita">Horários e endereço</a>{% endif %}
+        </div>
+      </div>
+
+      {% if s.carrossel and s.tem_foto_topo %}
+      <div class="moldura">
+        <div class="moldura-interna">
+          {% if s.carrossel|length > 1 %}
+            {% call(p) carrossel(s.carrossel, 'Nossa equipe') %}
+            <figure class="quadro">{{ retrato(p, 'foto') }}
+              <figcaption><strong>{{ p.nome }}</strong>{% if p.especialidade %}<span>{{ p.especialidade }}</span>{% endif %}</figcaption>
+            </figure>
+            {% endcall %}
+          {% else %}
+            {% set p0 = s.carrossel[0] %}
+            <figure class="quadro">{{ retrato(p0, 'foto') }}
+              <figcaption><strong>{{ p0.nome }}</strong>{% if p0.especialidade %}<span>{{ p0.especialidade }}</span>{% endif %}</figcaption>
+            </figure>
+          {% endif %}
+        </div>
+      </div>
       {% else %}
-        <div class="quadro"><div class="foto monograma" aria-hidden="true"><span>{{ s.iniciais }}</span></div></div>
+      <aside class="vitrine" aria-label="Resumo da clínica">
+        <span class="vitrine-rotulo">Atendimento com hora marcada</span>
+        {% if s.equipe %}
+        <ul class="vitrine-equipe">
+          {% for p in s.equipe[:3] %}
+          <li>
+            <div class="vitrine-iniciais" aria-hidden="true">{{ p.iniciais }}</div>
+            <div>
+              <strong>{{ p.nome }}</strong>
+              <span>{{ p.especialidade or s.segmento }}</span>
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+        <div class="vitrine-rodape">
+          {% if s.horarios_agrupados %}
+            {% for g in s.horarios_agrupados[:2] %}
+            <div><strong>{{ g.dias }}:</strong> {{ g.lista | join(' · ') }}</div>
+            {% endfor %}
+          {% endif %}
+          {% if s.endereco %}<div><strong>Endereço:</strong> {{ s.endereco }}</div>{% endif %}
+          <div>Agendamento rápido pelo WhatsApp com {{ s.assistente }}.</div>
+        </div>
+      </aside>
       {% endif %}
-    </div>
-    <div class="texto">
-      <p class="local">{{ s.segmento }}{% if s.cidade %} em {{ s.cidade }}{% endif %}</p>
-      <h1 id="t-nome">{{ s.titulo }}</h1>
-      <p class="apres">{{ s.frase }}</p>
-      {{ botao_zap(s, 'Agendar pelo WhatsApp') }}
-      {% set hoje = s.horarios[s.hoje] %}
-      <p class="hoje"><strong>Hoje</strong><span>{{ ('aberto das ' ~ hoje.lista | join(' e das ')) if hoje.faixas else 'fechado' }}</span>
-        <a href="#visita">Todos os horários</a></p>
     </div>
   </section>
 
-  {% if s.carrossel|selectattr('bio')|list %}
-  <section class="secao" aria-labelledby="t-equipe"><div class="envelope">
-    <h2 id="t-equipe">{{ 'Quem atende' if s.carrossel|length == 1 else 'Quem atende você' }}</h2>
-    <ul class="lista">
-      {% for p in s.carrossel if p.bio %}
-      <li><div class="topo"><h3>{{ p.nome }}</h3>{% if p.especialidade %}<span class="valor">{{ p.especialidade }}</span>{% endif %}</div><p>{{ p.bio }}</p></li>
-      {% endfor %}
-    </ul>
-  </div></section>
+  {% set mostrar_equipe = (s.equipe|length > 1) or (s.equipe and not s.secoes.equipe_no_topo) or (s.equipe and s.equipe[0].bio) %}
+  {% if mostrar_equipe %}
+  <section class="secao" id="sec-equipe" aria-labelledby="t-equipe">
+    <div class="envelope">
+      <div class="cabecalho-secao">
+        <div>
+          <span class="supertitulo">Profissionais</span>
+          <h2 id="t-equipe">{{ 'Quem cuida de você' if s.equipe|length == 1 else 'Corpo clínico' }}</h2>
+        </div>
+      </div>
+      <ul class="grade-equipe">
+        {% for p in s.equipe %}
+        <li>
+          {{ retrato(p, 'equipe-avatar') }}
+          <div>
+            <h3>{{ p.nome }}</h3>
+            {% if p.especialidade %}<span class="equipe-esp">{{ p.especialidade }}</span>{% endif %}
+            {% if p.bio %}<p class="equipe-bio">{{ p.bio }}</p>{% endif %}
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </section>
   {% endif %}
 
   {% for sec in s.ordem %}
   {% if sec == 'sobre' %}
-  <section class="secao sobre" aria-labelledby="t-sobre"><div class="envelope">
-    <h2 id="t-sobre">Sobre nós</h2><p>{{ s.sobre }}</p>
-  </div></section>
-  {% elif sec == 'procedimentos' %}
-  <section class="secao" aria-labelledby="t-proc"><div class="envelope">
-    <h2 id="t-proc">O que fazemos</h2>
-    <ul class="lista">
-      {% for p in s.procedimentos %}
-      <li><div class="topo"><h3>{{ p.nome }}</h3><span class="valor">{{ p.preco or p.duracao }}</span></div>
-        {% if p.descricao %}<p>{{ p.descricao }}</p>{% endif %}</li>
-      {% endfor %}
-    </ul>
-  </div></section>
-  {% elif sec == 'galeria' %}
-  <section class="secao" aria-labelledby="t-galeria"><div class="envelope">
-    <h2 id="t-galeria">O consultório</h2>
-    <div class="galeria">
-      {% for g in s.galeria %}
-      <figure><img src="{{ g.url }}" alt="{{ g.legenda or ('Foto de ' ~ s.nome) }}" loading="lazy">{% if g.legenda %}<figcaption>{{ g.legenda }}</figcaption>{% endif %}</figure>
-      {% endfor %}
-    </div>
-  </div></section>
-  {% elif sec == 'visita' %}
-  <section class="secao visita" id="visita" aria-labelledby="t-visita"><div class="envelope">
-    <h2 id="t-visita">Venha nos visitar</h2>
-    <div class="grade">
-      <div><h3>Horário de atendimento</h3>
-        <table class="horas"><caption class="sr">Horário de atendimento</caption><tbody>
-        {% for h in s.horarios %}
-          <tr{% if loop.index0 == s.hoje %} class="agora"{% endif %}><th scope="row">{{ h.dia }}{% if loop.index0 == s.hoje %} · hoje{% endif %}</th>
-            <td{% if not h.faixas %} class="fechado"{% endif %}>{{ h.faixas or 'Fechado' }}</td></tr>
-        {% endfor %}
-        </tbody></table>
+  <section class="secao sobre" id="sec-sobre" aria-labelledby="t-sobre">
+    <div class="envelope sobre-grade">
+      <div>
+        <span class="supertitulo">A clínica</span>
+        <h2 id="t-sobre">Sobre nós</h2>
       </div>
-      <div><h3>Onde estamos</h3>{{ como_chegar(s) }}</div>
+      <div class="sobre-corpo">{{ conteudo_sobre(s) }}</div>
     </div>
-  </div></section>
+  </section>
+  {% elif sec == 'procedimentos' %}
+  <section class="secao" id="sec-procedimentos" aria-labelledby="t-proc">
+    <div class="envelope">
+      <div class="cabecalho-secao">
+        <div>
+          <span class="supertitulo">Especialidades e cuidados</span>
+          <h2 id="t-proc">O que fazemos</h2>
+        </div>
+      </div>
+      <ul class="lista-proc">
+        {% for p in s.procedimentos %}
+        <li>
+          <div>
+            <div class="proc-topo">
+              <h3>{{ p.nome }}</h3>
+              <span class="proc-valor">{{ p.preco or p.duracao }}</span>
+            </div>
+            {% if p.descricao %}<p>{{ p.descricao }}</p>{% endif %}
+          </div>
+          <a class="proc-acao" href="{{ p.whatsapp_url }}" target="_blank" rel="noopener">Agendar {{ p.nome | lower }} {{ icone_seta() }}</a>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </section>
+  {% elif sec == 'galeria' %}
+  <section class="secao" id="sec-galeria" aria-labelledby="t-galeria">
+    <div class="envelope">
+      <div class="cabecalho-secao">
+        <div>
+          <span class="supertitulo">Nosso ambiente</span>
+          <h2 id="t-galeria">O consultório</h2>
+        </div>
+      </div>
+      <div class="galeria">
+        {% for g in s.galeria %}
+        <figure>
+          <div class="galeria-quadro"><img src="{{ g.url }}" alt="{{ g.legenda or ('Foto de ' ~ s.nome) }}" loading="lazy"></div>
+          {% if g.legenda %}<figcaption>{{ g.legenda }}</figcaption>{% endif %}
+        </figure>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+  {% elif sec == 'visita' %}
+  <section class="secao visita" id="sec-visita" aria-labelledby="t-visita">
+    <div class="envelope">
+      <div class="cabecalho-secao">
+        <div>
+          <span class="supertitulo">Planeje sua vinda</span>
+          <h2 id="t-visita">Venha nos visitar</h2>
+        </div>
+      </div>
+      <div class="painel-visita">
+        <div class="visita-grade">
+          <div>
+            <h3>Horário de atendimento</h3>
+            <table class="horas">
+              <caption class="sr">Horário de atendimento</caption>
+              <tbody>
+              {% for h in s.horarios %}
+                <tr{% if loop.index0 == s.hoje %} class="agora"{% endif %}>
+                  <th scope="row">{{ h.dia }}{% if loop.index0 == s.hoje %}<span class="selo-hoje">hoje</span>{% endif %}</th>
+                  <td{% if not h.faixas %} class="fechado"{% endif %}>{{ h.faixas or 'Fechado' }}</td>
+                </tr>
+              {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <div class="onde-caixa">
+            <div>
+              <h3>Onde estamos</h3>
+              {{ como_chegar(s) }}
+            </div>
+            <div class="cta-final">
+              <p>{{ s.assistente }} encontra o melhor horário para você no WhatsApp.</p>
+              {{ botao_zap(s, 'Falar no WhatsApp', 'botao-compacto') }}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
   {% endif %}
   {% endfor %}
 </main>

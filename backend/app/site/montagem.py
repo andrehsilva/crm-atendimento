@@ -12,12 +12,13 @@ from psycopg.rows import dict_row
 
 from app import aparencia, segmentos
 from app.config import get_settings
+from app.painel.avisos import link_maps, orientacao_primeira_visita
 
 # O id "classico" continua no banco; o layout dele foi refeito como "Elegante" (pedido do usuário, 20/11/2026).
 LAYOUTS = {
-    "classico": ("Elegante", "Foto grande ocupando metade da tela, como capa de revista, e textos sóbrios ao lado."),
-    "moderno": ("Moderno", "Faixa forte na cor escolhida, nome enorme, semana em colunas e procedimentos em linhas."),
-    "acolhedor": ("Acolhedor", "Fundo suave, foto em círculo e a profissional se apresentando, como numa conversa."),
+    "classico": ("Elegante", "Editorial de clínica boutique: retrato emoldurado, tipografia serifada e menu refinado."),
+    "moderno": ("Moderno", "Visual arquitetônico na cor da marca, grade da semana e procedimentos interativos."),
+    "acolhedor": ("Acolhedor", "Apresentação próxima em tom suave, conversa pronta no WhatsApp e leitura leve."),
 }
 DIAS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"]
 FONTES = {"fraunces.woff2", "bricolage.woff2", "nunito.woff2"}
@@ -76,7 +77,56 @@ def tons(cor: str) -> dict:
     while aparencia.contraste_com_branco(escura) < 4.5 and t < 1:
         t += 0.05
         escura = _misturar(cor, "#000000", t)
-    return {"cor": cor, "escura": escura, "suave": _misturar(cor, "#ffffff", 0.9), "media": _misturar(cor, "#ffffff", 0.75)}
+    return {
+        "cor": cor,
+        "escura": escura,
+        "profunda": _misturar(cor, "#0b101b", 0.34),
+        "suave": _misturar(cor, "#ffffff", 0.92),
+        "media": _misturar(cor, "#ffffff", 0.78),
+        "borda": _misturar(cor, "#ffffff", 0.84),
+    }
+
+
+def estruturar_sobre(texto: str | None) -> dict:
+    """Transforma texto livre do 'Sobre' (parágrafos e listas com '-'/'•') em estrutura editorial limpa."""
+    bruto = (texto or "").strip()
+    if not bruto:
+        return {"destaque": "", "blocos": []}
+
+    paragrafos: list[str] = []
+    itens_atuais: list[dict] = []
+    blocos: list[dict] = []
+
+    def fechar_lista() -> None:
+        nonlocal itens_atuais
+        if itens_atuais:
+            blocos.append({"tipo": "lista", "itens": itens_atuais})
+            itens_atuais = []
+
+    for linha in bruto.splitlines():
+        limpa = linha.strip()
+        if not limpa:
+            fechar_lista()
+            continue
+        if limpa.startswith(("- ", "• ", "* ")):
+            conteudo_item = limpa[2:].strip()
+            rotulo, sep, resto = conteudo_item.partition(":")
+            if sep and 2 <= len(rotulo.strip()) <= 45 and resto.strip():
+                itens_atuais.append({"rotulo": rotulo.strip(), "texto": resto.strip()})
+            else:
+                itens_atuais.append({"rotulo": None, "texto": conteudo_item})
+        elif limpa.endswith(":") and len(limpa) <= 60 and paragrafos:
+            fechar_lista()
+            blocos.append({"tipo": "subtitulo", "texto": limpa.rstrip(":")})
+        else:
+            fechar_lista()
+            if not paragrafos:
+                paragrafos.append(limpa)
+            else:
+                blocos.append({"tipo": "p", "texto": limpa})
+
+    fechar_lista()
+    return {"destaque": paragrafos[0] if paragrafos else "", "blocos": blocos}
 
 
 # ---------------------------------------------------------------------------
@@ -158,14 +208,21 @@ def dados(conn, clinic_id: UUID, cor: str | None = None) -> dict:
     cfg = c["settings"] or {}
     seg = segmentos.segmento_de(cfg)
     termos = segmentos.termos(cfg)
-    zap = conn.execute("select phone from whatsapp_instances where clinic_id = %s and enabled", (clinic_id,)).fetchone()
+    zap = conn.execute("select coalesce(phone, numero) from whatsapp_instances where clinic_id = %s and enabled", (clinic_id,)).fetchone()
     fone = (zap[0] if zap and zap[0] else None) or c["phone"]
+    digitos_zap = "".join(ch for ch in fone if ch.isdigit())
     mostrar_precos = bool(cfg.get("mostrar_precos"))
     cont = conteudo(conn, clinic_id)
     ocultos = set(cont["secoes"]["procedimentos_ocultos"])
+    nome = c["name"]
     procedimentos = [
-        {"nome": s["name"], "descricao": s["description"], "duracao": _duracao(s["duration_min"]),
-         "preco": _preco(s["price_cents"]) if mostrar_precos else None}
+        {
+            "nome": s["name"],
+            "descricao": s["description"],
+            "duracao": _duracao(s["duration_min"]),
+            "preco": _preco(s["price_cents"]) if mostrar_precos else None,
+            "whatsapp_url": f"https://wa.me/{digitos_zap}?text=" + quote(f"Olá! Vim pelo site da {nome} e gostaria de agendar {s['name']}."),
+        }
         for s in cur.execute("select id, name, description, duration_min, price_cents from services "
                              "where clinic_id = %s and active order by name", (clinic_id,)).fetchall()
         if str(s["id"]) not in ocultos
@@ -190,15 +247,24 @@ def dados(conn, clinic_id: UUID, cor: str | None = None) -> dict:
     destaque = next((p for p in equipe if p["foto_url"]), equipe[0] if equipe else None)
     logo = aparencia.versao_da_logo(conn, clinic_id)
     s = get_settings()
-    nome = c["name"]
     atend = termos["atendimento"]
     cidade = _cidade(c["address"])
     texto_zap = f"Olá! Vim pelo site da {nome} e gostaria de agendar um{'a' if termos.get('genero') == 'f' else ''} {atend}."
+    sobre_txt = cont["textos"]["sobre"] or cfg.get("sobre_clinica")
+    paleta = tons(cor or aparencia.cor_da_clinica(cfg))
+    inicial_marca = (nome.strip()[:1] or "C").upper()
+    svg_icon = (
+        f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'>"
+        f"<rect width='64' height='64' rx='16' fill='{paleta['cor']}'/>"
+        f"<text x='50%' y='54%' dominant-baseline='middle' text-anchor='middle' "
+        f"fill='#fff' font-family='Georgia,serif' font-weight='700' font-size='34'>{quote(inicial_marca)}</text></svg>"
+    )
     return {
         "nome": nome, "slug": c["slug"], "endereco": c["address"], "cidade": cidade,
         "titulo": cont["textos"]["titulo"] or nome,
         "frase_propria": cont["textos"]["frase"] or None,  # a frase escrita pela clínica (sem o padrão)
-        "sobre": cont["textos"]["sobre"] or cfg.get("sobre_clinica"),
+        "sobre": sobre_txt,
+        "sobre_estruturado": estruturar_sobre(sobre_txt),
         # frase do topo: a escrita pela clínica ou uma frase neutra (sem promessas — regras de publicidade dos conselhos, D63)
         "frase": cont["textos"]["frase"] or (
             f"{seg.tipo_negocio[0].upper()}{seg.tipo_negocio[1:]}{' em ' + cidade if cidade else ''}. "
@@ -208,12 +274,14 @@ def dados(conn, clinic_id: UUID, cor: str | None = None) -> dict:
         "segmento": seg.nome, "tipo_negocio": seg.tipo_negocio, "termos": termos,
         "assistente": cfg.get("nome_assistente") or "Ísis",
         "chamada": f"Agende {'sua' if termos.get('genero') == 'f' else 'seu'} {atend} pelo WhatsApp.",
-        "tons": tons(cor or aparencia.cor_da_clinica(cfg)),
+        "tons": paleta,
         "logo_url": f"/site/{c['slug']}/logo?v={logo}" if logo else None,
-        "iniciais": nome.strip()[:1].upper(),
+        "favicon_url": f"/site/{c['slug']}/logo?v={logo}" if logo else f"data:image/svg+xml,{svg_icon}",
+        "iniciais": inicial_marca,
         "telefone": _telefone_bonito(fone),
-        "whatsapp_url": f"https://wa.me/{''.join(ch for ch in fone if ch.isdigit())}?text={quote(texto_zap)}",
-        "mapa_url": f"https://www.google.com/maps/search/?api=1&query={quote(c['address'])}" if c["address"] else None,
+        "whatsapp_url": f"https://wa.me/{digitos_zap}?text={quote(texto_zap)}",
+        "mapa_url": link_maps({"address": c["address"], "settings": cfg}),
+        "orientacao_visita": orientacao_primeira_visita({"settings": cfg}),
         "horarios": (horarios := _horarios(conn, clinic_id)),
         "horarios_agrupados": agrupar_horarios(horarios),
         "texto_zap": texto_zap,
@@ -253,6 +321,7 @@ def desenhar(conn, clinic_id: UUID, layout: str, previa: bool = False, cor: str 
     d = dados(conn, clinic_id, cor or cor_do_layout(conn, clinic_id, layout))
     # Com mais de uma pessoa, quem tem foto aparece primeiro no carrossel
     d["carrossel"] = sorted(d["equipe"], key=lambda p: p["foto_url"] is None) if d["secoes"]["equipe_no_topo"] else []
+    d["tem_foto_topo"] = any(p.get("foto_url") for p in d["carrossel"])
     if not d["secoes"]["equipe_no_topo"]:
         d["destaque"] = None
     # para o Google e a prévia do link: o "Sobre", senão a frase do topo
@@ -260,6 +329,8 @@ def desenhar(conn, clinic_id: UUID, layout: str, previa: bool = False, cor: str 
     # seções na ordem escolhida, sem as desligadas e sem as que ficariam vazias
     tem = {"sobre": bool(d["sobre"]), "procedimentos": bool(d["procedimentos"]), "galeria": bool(d["galeria"]), "visita": True}
     d["ordem"] = [x for x in d["secoes"]["ordem"] if x not in d["secoes"]["ocultas"] and tem[x]]
+    rotulos_nav = {"sobre": "Sobre", "procedimentos": "Procedimentos", "galeria": "Espaço", "visita": "Localização"}
+    d["nav"] = [{"id": f"sec-{x}", "rotulo": rotulos_nav[x]} for x in d["ordem"]]
     return _env.get_template(f"{layout}.html").render(s=d, json_ld=_json_ld(d), previa=previa)
 
 
