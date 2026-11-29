@@ -8,6 +8,7 @@ import { useClinica } from '../../lib/clinica'
 import { diaLegivel, hojeYmd, hora, partes, segundaDaSemana, somarDias } from '../../lib/formato'
 import { useTermos } from '../../lib/termos'
 import { SeloStatus } from './status'
+import { bateCliente, FiltroCliente, type ClienteFiltro } from './FiltroCliente'
 
 export function AgendaDia({ onConsulta, ir, onIrFeito }: {
   onConsulta: (c: Consulta) => void
@@ -21,6 +22,8 @@ export function AgendaDia({ onConsulta, ir, onIrFeito }: {
   const hoje = hojeYmd(tz)
   const [dia, setDia] = useState(() => ir?.dia ?? hoje)
   const [destaque, setDestaque] = useState<string | null>(() => ir?.destaqueId ?? null)
+  const [clienteFiltro, setClienteFiltro] = useState<ClienteFiltro | null>(null)
+  const [textoCliente, setTextoCliente] = useState('')
   const seletor = useRef<HTMLInputElement>(null)
   const segunda = segundaDaSemana(dia)
 
@@ -32,6 +35,8 @@ export function AgendaDia({ onConsulta, ir, onIrFeito }: {
   useEffect(() => {
     if (!ir) return
     setDia(ir.dia)
+    setClienteFiltro(null)
+    setTextoCliente('')
     if (ir.destaqueId) setDestaque(ir.destaqueId)
   }, [ir])
   useEffect(() => {
@@ -49,9 +54,22 @@ export function AgendaDia({ onConsulta, ir, onIrFeito }: {
     return () => clearTimeout(t)
   }, [destaque, q.data])
 
+  function escolherCliente(c: ClienteFiltro) {
+    setClienteFiltro(c)
+    setTextoCliente('')
+    const alvoData = c.proximaConsulta ?? c.ultimaConsulta
+    if (alvoData) {
+      const ymd = partes(alvoData, tz).ymd
+      if (ymd !== dia) setDia(ymd)
+    }
+  }
+
+  const temFiltroCliente = !!clienteFiltro || textoCliente.trim().length > 0
   const doDia = useMemo(
-    () => (q.data ?? []).filter((c) => partes(c.starts_at, tz).ymd === dia).sort((a, b) => a.starts_at.localeCompare(b.starts_at)),
-    [q.data, dia, tz],
+    () => (q.data ?? [])
+      .filter((c) => partes(c.starts_at, tz).ymd === dia && bateCliente(c, clienteFiltro, textoCliente))
+      .sort((a, b) => a.starts_at.localeCompare(b.starts_at)),
+    [q.data, dia, tz, clienteFiltro, textoCliente],
   )
   const ativas = doDia.filter((c) => c.status !== 'cancelada').length
 
@@ -75,6 +93,14 @@ export function AgendaDia({ onConsulta, ir, onIrFeito }: {
         <button type="button" aria-label="Próximo dia" onClick={() => setDia(somarDias(dia, 1))}
           className="grid size-10 place-items-center rounded-xl text-muted active:bg-surface-muted"><ChevronRight className="size-5" /></button>
       </div>
+      <FiltroCliente
+        cliente={clienteFiltro}
+        texto={textoCliente}
+        onTexto={setTextoCliente}
+        onEscolher={escolherCliente}
+        onLimpar={() => { setClienteFiltro(null); setTextoCliente('') }}
+        className="w-full"
+      />
       {dia !== hoje && (
         <button type="button" onClick={() => setDia(hoje)} className="flex items-center gap-1.5 self-center text-sm text-primary">
           <CalendarDays className="size-4" />Voltar para hoje
@@ -83,7 +109,17 @@ export function AgendaDia({ onConsulta, ir, onIrFeito }: {
 
       {q.isLoading && <p className="py-8 text-center text-sm text-muted">Carregando…</p>}
       {!q.isLoading && doDia.length === 0 && (
-        <div className="flex flex-col items-center gap-2 py-12 text-sm text-muted"><Inbox className="size-7 opacity-60" />Nada marcado neste dia</div>
+        <div className="flex flex-col items-center gap-2 py-12 text-center text-sm text-muted">
+          <Inbox className="size-7 opacity-60" />
+          {temFiltroCliente ? (
+            <>
+              <span>Nada marcado para {clienteFiltro ? clienteFiltro.nome : `"${textoCliente.trim()}"`} neste dia</span>
+              <button type="button" onClick={() => { setClienteFiltro(null); setTextoCliente('') }} className="text-primary">
+                Limpar filtro
+              </button>
+            </>
+          ) : 'Nada marcado neste dia'}
+        </div>
       )}
       <ul className="flex flex-col gap-2">
         {doDia.map((c) => (

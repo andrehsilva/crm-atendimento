@@ -7,6 +7,7 @@ import { dataCurta, hojeYmd, hora, partes, segundaDaSemana, somarDias } from '..
 import { useTermos } from '../../lib/termos'
 import { useAviso } from '../Aviso'
 import { Botao, Modal } from '../ui'
+import { bateCliente, FiltroCliente, type ClienteFiltro } from './FiltroCliente'
 
 /** Etapa 27 (D108/D109): onde a sessão arrastada foi solta. */
 type Destino = { ymd: string; min: number; prof: string }
@@ -61,6 +62,8 @@ export function AgendaSemana({
   const [dia, setDia] = useState(() => ir?.dia ?? hoje)
   const [destaque, setDestaque] = useState<string | null>(() => ir?.destaqueId ?? null)
   const [filtro, setFiltro] = useState<string>('todas')
+  const [clienteFiltro, setClienteFiltro] = useState<ClienteFiltro | null>(null)
+  const [textoCliente, setTextoCliente] = useState('')
   const [agora, setAgora] = useState(() => partes(new Date(), tz))
   const seletorData = useRef<HTMLInputElement>(null)
   const alturaSlot = compacta ? 26 : 44 // px por 30 min
@@ -111,6 +114,8 @@ export function AgendaSemana({
     if (!ir) return
     setDia(ir.dia)
     setFiltro('todas')
+    setClienteFiltro(null)
+    setTextoCliente('')
     if (ir.consultaId) setModoBruto('dia')
     if (ir.destaqueId) setDestaque(ir.destaqueId)
   }, [ir])
@@ -129,8 +134,21 @@ export function AgendaSemana({
     return () => clearTimeout(t)
   }, [destaque, consultas.data, modo])
 
+  function escolherCliente(c: ClienteFiltro) {
+    setClienteFiltro(c)
+    setTextoCliente('')
+    const alvoData = c.proximaConsulta ?? c.ultimaConsulta
+    if (!alvoData) return
+    const ymd = partes(alvoData, tz).ymd
+    if (modo === 'dia' ? ymd !== dia : segundaDaSemana(ymd) !== segunda) setDia(ymd)
+  }
+
   const profs = cadastros.profissionais
-  const visiveis = (consultas.data ?? []).filter((c) => filtro === 'todas' || c.professional_id === filtro)
+  const temFiltroCliente = !!clienteFiltro || textoCliente.trim().length > 0
+  const visiveis = useMemo(
+    () => (consultas.data ?? []).filter((c) => (filtro === 'todas' || c.professional_id === filtro) && bateCliente(c, clienteFiltro, textoCliente)),
+    [consultas.data, filtro, clienteFiltro, textoCliente],
+  )
   const faixas = filtro === 'todas' ? profs.map((p) => p.id) : [filtro]
   const porDia = useMemo(() => {
     const m = new Map<string, Consulta[]>()
@@ -226,7 +244,13 @@ export function AgendaSemana({
         <div className="min-w-0">
           <h2 className={`font-semibold first-letter:uppercase ${compacta ? 'text-base' : 'text-xl'}`}>{titulo}</h2>
           <p className="text-sm text-muted">
-            {fechadoHoje ? 'Clínica fechada neste dia' : totalPeriodo === 0 ? `${pal.Nenhuma} ${pal.atendimento}` : pal.contar(totalPeriodo)}
+            {fechadoHoje
+              ? 'Clínica fechada neste dia'
+              : totalPeriodo === 0
+                ? temFiltroCliente
+                  ? `${pal.Nenhuma} ${pal.atendimento} para ${clienteFiltro ? clienteFiltro.nome : `"${textoCliente.trim()}"`} neste período`
+                  : `${pal.Nenhuma} ${pal.atendimento}`
+                : pal.contar(totalPeriodo)}
             {consultas.isFetching && <span className="ml-2 text-xs">atualizando…</span>}
           </p>
         </div>
@@ -270,13 +294,23 @@ export function AgendaSemana({
         </div>
       )}
 
-      {/* Profissionais + legenda */}
+      {/* Profissionais + filtro de cliente + legenda */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Pilula ativa={filtro === 'todas'} onClick={() => setFiltro('todas')}>Todos</Pilula>
           {profs.map((p) => (
             <Pilula key={p.id} ativa={filtro === p.id} onClick={() => setFiltro(p.id)} cor={p.color ?? undefined}>{p.name}</Pilula>
           ))}
+          {!compacta && (
+            <FiltroCliente
+              cliente={clienteFiltro}
+              texto={textoCliente}
+              onTexto={setTextoCliente}
+              onEscolher={escolherCliente}
+              onLimpar={() => { setClienteFiltro(null); setTextoCliente('') }}
+              className="w-52"
+            />
+          )}
         </div>
         {!compacta && (
           <div className="flex flex-wrap gap-4 text-xs text-muted">
