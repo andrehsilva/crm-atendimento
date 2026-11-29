@@ -392,6 +392,7 @@ export type Plataforma = {
 // ---------------------------------------------------------------- configurações da clínica (7C)
 export type PerfilClinica = {
   nome: string; telefone: string; endereco: string | null; slug: string; telefone_urgencia: string | null; sobre: string | null
+  maps_url: string | null; maps_url_padrao: string | null; orientacao_primeira_visita: string | null
   segmento: string; termos: Termos; termos_proprios: TermosEditaveis; termos_do_segmento: TermosEditaveis; lembrete_discreto: boolean
 }
 export type PausaDia = { inicio: string; fim: string }
@@ -442,6 +443,26 @@ export type IaClinica = {
   provedores: { id: ProvedorIa; nome: string; onde: string; modelos_aprovados: string[] }[]
 }
 export type TesteIa = { ok: boolean; ms?: number; resposta?: string; detalhe?: string }
+
+/** Issue #7: ativação e chave de transcrição de áudio do WhatsApp por clínica. */
+export type ProvedorTranscricao = 'openai' | 'groq' | 'outro'
+export type TranscricaoClinica = {
+  aceitar_audio: boolean
+  ativa: boolean
+  origem: 'clinica' | 'plataforma' | null
+  modo: 'chave_propria' | 'ia_openai' | 'plataforma' | null
+  provedor: ProvedorTranscricao
+  modelo: string
+  base_url: string
+  tem_chave: boolean
+  chave_final: string | null
+  chave_ilegivel: boolean
+  reaproveitar_ia: boolean
+  ia_openai_disponivel: boolean
+  plataforma_configurada: boolean
+  max_segundos: number
+  provedores: { id: ProvedorTranscricao; nome: string; onde: string; modelos: string[]; padrao: string }[]
+}
 
 export type AssistenteCfg = {
   nome_assistente: string

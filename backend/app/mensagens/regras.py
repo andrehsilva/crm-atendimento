@@ -44,13 +44,13 @@ def _simples(texto: str) -> str:
 
 
 def resposta_ao_lembrete(texto: str) -> str | None:
-    """Entende a resposta ao lembrete: '1'/'confirmo' → confirmar, '2' → remarcar, '3' → cancelar (RN-MS-04)."""
+    """Entende a resposta ao lembrete: '1'/'confirmo' → confirmar, '2'/'remarcar' → remarcar, '3' → cancelar (RN-MS-04)."""
     t = _simples(texto)
-    if t in ("1", "CONFIRMAR", "CONFIRMO", "CONFIRMADO"):
+    if t in ("1", "CONFIRMAR", "CONFIRMO", "CONFIRMADO", "1CONFIRMAR"):
         return "confirmar"
-    if t in ("2", "REMARCAR"):
+    if t in ("2", "REMARCAR", "REMARCA", "2REMARCAR", "QUEROREMARCAR"):
         return "remarcar"
-    if t in ("3", "CANCELAR"):
+    if t in ("3", "CANCELAR", "3CANCELAR"):
         return "cancelar"
     return None
 

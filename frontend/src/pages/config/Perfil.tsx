@@ -20,12 +20,19 @@ export function Perfil({ podeEditar, modo = 'tudo' }: { podeEditar: boolean; mod
   const url = `/clinics/${clinica.id}/config/perfil`
   const q = useQuery({ queryKey: ['config', 'perfil', clinica.id], queryFn: () => api.get<PerfilClinica>(url) })
   const segmentos = useSegmentos()
-  const [f, setF] = useState({ nome: '', endereco: '', telefone_urgencia: '', sobre: '' })
+  const [f, setF] = useState({ nome: '', endereco: '', maps_url: '', orientacao_primeira_visita: '', telefone_urgencia: '', sobre: '' })
   const [negocio, setNegocio] = useState<{ segmento: string; termos: TermosEditaveis; lembrete_discreto: boolean }>({
     segmento: 'odontologia', termos: {}, lembrete_discreto: false })
   useEffect(() => {
     if (!q.data) return
-    setF({ nome: q.data.nome, endereco: q.data.endereco ?? '', telefone_urgencia: q.data.telefone_urgencia ? telefone(q.data.telefone_urgencia) : '', sobre: q.data.sobre ?? '' })
+    setF({
+      nome: q.data.nome,
+      endereco: q.data.endereco ?? '',
+      maps_url: q.data.maps_url ?? '',
+      orientacao_primeira_visita: q.data.orientacao_primeira_visita ?? '',
+      telefone_urgencia: q.data.telefone_urgencia ? telefone(q.data.telefone_urgencia) : '',
+      sobre: q.data.sobre ?? '',
+    })
     setNegocio({ segmento: q.data.segmento, termos: q.data.termos_proprios, lembrete_discreto: q.data.lembrete_discreto })
   }, [q.data])
   const salvar = useMutation({
@@ -56,6 +63,16 @@ export function Perfil({ podeEditar, modo = 'tudo' }: { podeEditar: boolean; mod
           <Campo rotulo="Telefone de urgência" ajuda="A assistente passa este número em casos urgentes.">
             <Entrada disabled={!podeEditar} value={f.telefone_urgencia} placeholder={telefone(q.data.telefone)}
               onChange={(e) => setF({ ...f, telefone_urgencia: e.target.value })} />
+          </Campo>
+          <Campo rotulo="Link do Google Maps (1ª visita)" ajuda="Enviado automaticamente para clientes novos. Se ficar vazio, geramos pelo endereço acima.">
+            <Entrada type="url" maxLength={500} disabled={!podeEditar} value={f.maps_url}
+              placeholder={q.data.maps_url_padrao ?? 'https://maps.app.goo.gl/...'}
+              onChange={(e) => setF({ ...f, maps_url: e.target.value })} />
+          </Campo>
+          <Campo rotulo="Orientação para 1ª visita" ajuda="Vai junto na confirmação e no lembrete apenas de quem nunca foi atendido.">
+            <Entrada maxLength={500} disabled={!podeEditar} value={f.orientacao_primeira_visita}
+              placeholder="Ex.: Chegue 10 min antes e traga documento com foto e carteirinha."
+              onChange={(e) => setF({ ...f, orientacao_primeira_visita: e.target.value })} />
           </Campo>
           <div className="sm:col-span-2">
             <Campo rotulo="Sobre a clínica" ajuda="A assistente usa este texto para tirar dúvidas: convênios, estacionamento, acompanhantes, acessibilidade…">

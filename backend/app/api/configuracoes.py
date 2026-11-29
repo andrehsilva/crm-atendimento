@@ -23,7 +23,7 @@ from app.core import relogio
 from app.core.telefone import TelefoneInvalido, normalizar_telefone
 from app.db import get_conn
 from app.eventos import avisar
-from app import aparencia, configuracao_inicial as inicial, convenios, ia, segmentos, uso_ia
+from app import aparencia, configuracao_inicial as inicial, convenios, ia, segmentos, transcricao, uso_ia
 
 router = APIRouter(prefix="/api/clinics/{clinic_id}/config", tags=["configurações"], dependencies=[Depends(acesso)])
 
@@ -66,6 +66,8 @@ class Termos(BaseModel):
 class Perfil(BaseModel):
     nome: str = Field(min_length=2, max_length=120)
     endereco: str | None = Field(None, max_length=300)
+    maps_url: str | None = Field(None, max_length=500)
+    orientacao_primeira_visita: str | None = Field(None, max_length=500)
     telefone_urgencia: str | None = Field(None, max_length=30)
     sobre: str | None = Field(None, max_length=1500)
     segmento: str | None = Field(None, pattern="^(" + "|".join(segmentos.SEGMENTOS) + ")$")
@@ -75,10 +77,14 @@ class Perfil(BaseModel):
 
 @router.get("/perfil", summary="Perfil da clínica")
 def ver_perfil(clinic_id: UUID, conn=Depends(get_conn)):
+    from app.painel.avisos import link_maps_endereco
+
     c = servico.carregar_clinica(conn, clinic_id)
     cfg = c["settings"] or {}
     seg = segmentos.segmento_de(cfg)
     return {"nome": c["name"], "telefone": c["phone"], "endereco": c["address"], "slug": c["slug"],
+            "maps_url": cfg.get("maps_url"), "maps_url_padrao": link_maps_endereco(c["address"]),
+            "orientacao_primeira_visita": cfg.get("orientacao_primeira_visita"),
             "telefone_urgencia": cfg.get("telefone_urgencia"), "sobre": cfg.get("sobre_clinica"),
             "segmento": seg.codigo, "termos_proprios": cfg.get("termos") or {}, "termos": segmentos.termos(cfg),
             "termos_do_segmento": seg.termos, "lembrete_discreto": segmentos.lembrete_discreto(cfg)}
@@ -93,9 +99,16 @@ def salvar_perfil(clinic_id: UUID, body: Perfil, request: Request, conn=Depends(
             urg = normalizar_telefone(body.telefone_urgencia)
         except TelefoneInvalido as e:
             raise AgendaError("TELEFONE_INVALIDO", f"Telefone de urgência: {e}") from e
+    maps_limpo = (body.maps_url or "").strip() or None
+    if maps_limpo and not maps_limpo.startswith(("https://", "http://")):
+        raise AgendaError("DADOS_INVALIDOS", "Link do Google Maps inválido: use um endereço começando com https://.")
     conn.execute("update clinics set name = %s, address = %s, updated_at = now() where id = %s",
                  (body.nome.strip(), (body.endereco or "").strip() or None, clinic_id))
     novos: dict = {"telefone_urgencia": urg, "sobre_clinica": (body.sobre or "").strip() or None}
+    if "maps_url" in body.model_fields_set:
+        novos["maps_url"] = maps_limpo
+    if "orientacao_primeira_visita" in body.model_fields_set:
+        novos["orientacao_primeira_visita"] = (body.orientacao_primeira_visita or "").strip() or None
     if body.segmento:
         novos["segmento"] = body.segmento
     if body.termos is not None:  # só guarda o que difere do padrão do segmento
@@ -609,6 +622,64 @@ def testar_ia(clinic_id: UUID, body: TesteIa, request: Request, conn=Depends(get
     if r["ok"]:
         ia.marcar_verificada(conn, clinic_id, cfg)
     return r
+
+
+# ---------------------------------------------------------------------------
+# Transcrição de áudio por clínica (Issue #7)
+# ---------------------------------------------------------------------------
+class ConfigTranscricaoBody(BaseModel):
+    aceitar_audio: bool = True
+    reaproveitar_ia: bool = True
+    provedor: str | None = Field(None, pattern="^(openai|groq|outro)$")
+    modelo: str | None = Field(None, max_length=120)
+    base_url: str | None = Field(None, max_length=300)
+    chave: str | None = Field(None, max_length=400)
+
+
+class TesteTranscricaoBody(BaseModel):
+    provedor: str | None = Field(None, pattern="^(openai|groq|outro)$")
+    modelo: str | None = Field(None, max_length=120)
+    base_url: str | None = Field(None, max_length=300)
+    chave: str | None = Field(None, max_length=400)
+
+
+@router.get("/transcricao", summary="Situação e configuração da transcrição de áudio da clínica")
+def ver_transcricao(clinic_id: UUID, conn=Depends(get_conn)):
+    servico.carregar_clinica(conn, clinic_id)
+    return transcricao.estado_publico(conn, clinic_id)
+
+
+@router.put("/transcricao", summary="Ativar/desativar e configurar transcrição de áudio da clínica")
+def salvar_transcricao(clinic_id: UUID, body: ConfigTranscricaoBody, request: Request, conn=Depends(get_conn)):
+    _admin(request, clinic_id, conn)
+    _regra(
+        transcricao.salvar_da_clinica,
+        conn,
+        clinic_id,
+        aceitar_audio=body.aceitar_audio,
+        reaproveitar_ia=body.reaproveitar_ia,
+        provedor=body.provedor,
+        modelo=body.modelo,
+        base_url=body.base_url,
+        chave=body.chave,
+    )
+    return transcricao.estado_publico(conn, clinic_id)
+
+
+@router.delete("/transcricao/chave", summary="Remover a chave própria de transcrição da clínica")
+def apagar_chave_transcricao(clinic_id: UUID, request: Request, conn=Depends(get_conn)):
+    _admin(request, clinic_id, conn)
+    transcricao.remover_chave(conn, clinic_id)
+    return transcricao.estado_publico(conn, clinic_id)
+
+
+@router.post("/transcricao/testar", summary="Testar conexão da transcrição de áudio")
+def testar_transcricao(clinic_id: UUID, body: TesteTranscricaoBody, request: Request, conn=Depends(get_conn)):
+    exigir_admin_clinica(request, clinic_id)
+    cfg = _regra(transcricao.para_teste, conn, clinic_id, body.provedor, body.modelo, body.base_url, body.chave or None)
+    if cfg is None:
+        return {"ok": False, "detalhe": "Cadastre uma chave de transcrição (ou use chave OpenAI na IA da clínica) primeiro."}
+    return transcricao.testar(cfg)
 
 
 # ---------------------------------------------------------------------------

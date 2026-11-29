@@ -136,12 +136,14 @@ def responder_agrupadas(conn, sessao: str, chat_id: str, clinic_id, telefone: st
 
 def _ouvir(conn, clinica: dict, conversa: dict, msg: MensagemEntrada, cliente: ClienteWaha) -> str | None:
     """Transcreve o áudio se valer a pena: a assistente está atendendo (com IA e dentro do teto) e há transcrição
-    configurada. Devolve o texto, "longo" (passou do limite) ou None (não transcreveu)."""
-    if conversa["status"] == "humano" or not transcricao.configurada() or not msg.midia_url:
+    ativa na clínica (chave própria, OpenAI da clínica ou plataforma). Devolve o texto, "longo" ou None."""
+    if conversa["status"] == "humano" or not msg.midia_url:
         return None
     if (clinica.get("settings") or {}).get("aceitar_audio") is False:  # a clínica escolheu não receber áudio
         return None
     if isis_pausada_no_whatsapp(clinica):  # D79: ninguém vai ler a transcrição pela IA; não gasta
+        return None
+    if not transcricao.ativa_na_clinica(conn, clinica):
         return None
     if ia.config_da_clinica(conn, clinica["id"]) is None or uso_ia.pausada(conn, clinica["id"]):
         return None

@@ -11,7 +11,7 @@ from psycopg.rows import dict_row
 
 from app import convenios, segmentos, tratamentos
 from app.agenda import servico
-from app.painel.avisos import DIAS, quando
+from app.painel.avisos import DIAS, link_maps, orientacao_primeira_visita, quando
 
 PROMPT = Path(__file__).parent / "prompts" / "isis.md"
 DIAS_CURTOS = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"]
@@ -347,6 +347,8 @@ def dados_clinica(conn, clinica: dict) -> dict:
             for s in servs
         ],
         "precos": "informe só os valores listados" if mostrar_precos else "a clínica não divulga preços pelo chat",
+        **({"como_chegar_maps": link_maps(clinica)} if link_maps(clinica) else {}),
+        **({"orientacao_primeira_visita": orientacao_primeira_visita(clinica)} if orientacao_primeira_visita(clinica) else {}),
         # Texto livre da clínica (Configurações › Perfil): convênios, estacionamento, acessibilidade...
         **({"sobre_a_clinica": cfg["sobre_clinica"]} if cfg.get("sobre_clinica") else {}),
     }

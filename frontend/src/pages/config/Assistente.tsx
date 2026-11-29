@@ -7,6 +7,7 @@ import { api, type AssistenteCfg } from '../../lib/api'
 import { useClinica } from '../../lib/clinica'
 import { useTermos } from '../../lib/termos'
 import { IaClinica } from './IaClinica'
+import { TranscricaoClinica } from './TranscricaoClinica'
 
 /** Nome, tom e regras da agenda (RN marcadas como "Config"). Valem para ações novas. */
 export function Assistente({ podeEditar, comIa = true }: { podeEditar: boolean; comIa?: boolean }) {
@@ -29,6 +30,7 @@ export function Assistente({ podeEditar, comIa = true }: { podeEditar: boolean; 
   return (
     <div className="grid gap-6">
       {comIa && <IaClinica podeEditar={podeEditar} />}
+      {comIa && <TranscricaoClinica podeEditar={podeEditar} />}
       <form onSubmit={(e) => { e.preventDefault(); salvar.mutate() }} className="grid gap-6 lg:grid-cols-2">
         <Secao titulo="Como ela se apresenta" icone={<Bot className="size-5" />}>
           <fieldset disabled={!podeEditar} className="flex flex-col gap-4">
@@ -43,10 +45,12 @@ export function Assistente({ podeEditar, comIa = true }: { podeEditar: boolean; 
               <input type="checkbox" checked={f.mostrar_precos} onChange={(e) => setF({ ...f, mostrar_precos: e.target.checked })} className="mt-0.5 size-4 accent-[var(--primary)]" />
               <span>Informar preços no chat <span className="block text-xs text-muted">Só os preços cadastrados em Procedimentos. Desligado: "a clínica não divulga preços pelo chat".</span></span>
             </label>
-            <label className="flex items-start gap-3 text-sm">
-              <input type="checkbox" checked={f.aceitar_audio} onChange={(e) => setF({ ...f, aceitar_audio: e.target.checked })} className="mt-0.5 size-4 accent-[var(--primary)]" />
-              <span>Aceitar áudios no WhatsApp <span className="block text-xs text-muted">O áudio vira texto e a assistente responde (até 2 min; o custo entra no Uso da IA). Desligado: ela pede para a pessoa escrever.</span></span>
-            </label>
+            {!comIa && (
+              <label className="flex items-start gap-3 text-sm">
+                <input type="checkbox" checked={f.aceitar_audio} onChange={(e) => setF({ ...f, aceitar_audio: e.target.checked })} className="mt-0.5 size-4 accent-[var(--primary)]" />
+                <span>Aceitar áudios no WhatsApp <span className="block text-xs text-muted">O áudio vira texto e a assistente responde (até 2 min; o custo entra no Uso da IA). Desligado: ela pede para a pessoa escrever.</span></span>
+              </label>
+            )}
           </fieldset>
         </Secao>
         <Secao titulo="Regras da agenda" icone={<CalendarClock className="size-5" />}>

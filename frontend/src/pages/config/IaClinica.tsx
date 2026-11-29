@@ -27,6 +27,7 @@ export function IaClinica({ podeEditar }: { podeEditar: boolean }) {
 
   const depois = (e: Estado) => {
     qc.setQueryData(['config', 'ia', clinica.id], e)
+    qc.invalidateQueries({ queryKey: ['config', 'transcricao', clinica.id] })
     qc.invalidateQueries({ queryKey: ['clinica'] })
     setChave('')
     setTeste(null)
