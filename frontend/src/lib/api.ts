@@ -181,6 +181,22 @@ export type Disparo = {
   canceladas: number
 }
 
+/** Issue #10: resumo executivo para o topo da tela de Relatórios. */
+export type ResumoRelatorios = {
+  realizadas: number
+  agendadas_confirmadas: number
+  faltas: number
+  canceladas: number
+  taxa_comparecimento_pct: number | null
+  receita_estimada_reais: number
+  novos_pacientes: number
+  convertidos_no_periodo: number
+  tratamentos_ativos: number
+  tratamentos_aguardando: number
+  recall_pendentes: number
+  aniversariantes_mes: number
+}
+
 export type Paciente = {
   id: string
   name: string | null

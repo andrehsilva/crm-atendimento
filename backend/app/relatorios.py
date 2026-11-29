@@ -23,6 +23,27 @@ TIPOS = {
     "pacientes": "Cadastro de pacientes",
     "aniversariantes": "Aniversariantes do mês",
     "assistente": "Desempenho da assistente",
+    "tratamentos": "Tratamentos e acompanhamento clínico",
+    "conversao": "Funil comercial e origem de contatos",
+    "convenios": "Produção por convênio e particular",
+    "mensagens": "Comunicação automática e campanhas",
+}
+SITUACAO_TRATAMENTO = {
+    "em_andamento": "Em andamento",
+    "aguardando": "Aguardando (exame/protético)",
+    "concluido": "Concluído",
+    "interrompido": "Interrompido",
+}
+TIPO_ENVIO = {
+    "confirmacao": "Confirmação de agendamento",
+    "lembrete": "Lembrete de véspera",
+    "remarcacao": "Aviso de remarcação",
+    "cancelamento": "Aviso de cancelamento",
+    "pos_consulta": "Pós-consulta",
+    "tratamento": "Aviso de tratamento",
+    "retorno": "Retorno preventivo (recall)",
+    "aniversario": "Aniversário",
+    "campanha": "Campanha",
 }
 MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"]
 ORIGEM_PACIENTE = {"whatsapp": "WhatsApp", "web": "Site/chat", "manual": "Cadastro manual"}
@@ -239,6 +260,145 @@ def gerar(conn, clinic_id: UUID, tipo: str, *, de: date, ate: date, prof: UUID |
         _aba(wb, "Por dia", ["Dia", "Respostas", "Tempo médio (s)", "Custo (US$)"], [list(r) for r in por_dia],
              {1: "DD/MM/YYYY", 4: '"US$" #,##0.0000'})
         filtro = f"{de:%d/%m/%Y} a {ate:%d/%m/%Y}"
+
+    elif tipo == "tratamentos":
+        sql_t = """select p.name, p.phone, s.name, pr.name, t.status,
+                          (select count(*) from appointments a where a.treatment_id = t.id and a.status = 'realizada'),
+                          t.sessoes_previstas, t.intervalo_dias, t.motivo_espera, t.previsao, t.volta_em, t.created_at
+                     from treatments t
+                     join patients p on p.id = t.patient_id
+                     left join services s on s.id = t.service_id
+                     left join professionals pr on pr.id = t.professional_id
+                    where t.clinic_id = %s"""
+        params_t: list = [clinic_id]
+        if prof:
+            sql_t += " and t.professional_id = %s"
+            params_t.append(prof)
+        linhas_t = conn.execute(sql_t + " order by (t.status in ('em_andamento', 'aguardando')) desc, t.created_at desc", params_t).fetchall()
+        _aba(
+            wb,
+            "Tratamentos",
+            ["Paciente", "Telefone", "Procedimento", "Profissional", "Situação", "Sessões feitas", "Sessões previstas",
+             "Intervalo (dias)", "Motivo da espera", "Previsão", "Retorno em", "Aberto em"],
+            [[n, f, sv, pr, SITUACAO_TRATAMENTO.get(st, st), feitas, prev_s, interv, mot, prev, volta, local(ab).date() if ab else None]
+             for n, f, sv, pr, st, feitas, prev_s, interv, mot, prev, volta, ab in linhas_t],
+            {10: "DD/MM/YYYY", 11: "DD/MM/YYYY", 12: "DD/MM/YYYY"},
+        )
+        contagem_st: dict[str, int] = {}
+        for *_, st, _, _, _, _, _, _, _ in linhas_t:
+            rot = SITUACAO_TRATAMENTO.get(st, st)
+            contagem_st[rot] = contagem_st.get(rot, 0) + 1
+        _aba(wb, "Por situação", ["Situação", "Quantidade"], sorted([[k, v] for k, v in contagem_st.items()]))
+        filtro = "Todos os tratamentos cadastrados" + (" (filtrado por profissional)" if prof else "")
+
+    elif tipo == "conversao":
+        ini, fim = _periodo(de, ate, tz)
+        novos = conn.execute(
+            """select p.name, p.phone, p.origin, p.created_at, p.crm_stage,
+                      (select count(*) from appointments a where a.patient_id = p.id and a.status in ('agendada', 'confirmada', 'realizada')),
+                      (select count(*) from appointments a where a.patient_id = p.id and a.status = 'realizada'),
+                      (select min(a.starts_at) from appointments a where a.patient_id = p.id
+                         and a.status in ('agendada', 'confirmada') and a.starts_at >= %s)
+                 from patients p
+                where p.clinic_id = %s and p.created_at >= %s and p.created_at < %s
+                order by p.created_at desc""",
+            (relogio.agora(), clinic_id, ini, fim),
+        ).fetchall()
+        por_orig: dict[str, list[int]] = {}
+        for _, _, orig, _, _, marcou, realizou, _ in novos:
+            rot = ORIGEM_PACIENTE.get(orig, orig or "Outro")
+            acc = por_orig.setdefault(rot, [0, 0, 0])
+            acc[0] += 1
+            acc[1] += 1 if marcou > 0 else 0
+            acc[2] += 1 if realizou > 0 else 0
+        resumo_orig = [
+            [k, tot, ag, re_, (ag / tot) if tot else None, (re_ / tot) if tot else None]
+            for k, (tot, ag, re_) in sorted(por_orig.items())
+        ]
+        _aba(wb, "Por origem", ["Origem", "Novos contatos", "Agendaram", "Compareceram", "Taxa de agendamento", "Taxa de comparecimento"],
+             resumo_orig, {5: "0%", 6: "0%"})
+        _aba(
+            wb,
+            "Contatos do período",
+            ["Nome", "Telefone", "Origem", "Cadastrado em", "Etapa CRM", "Consultas realizadas", "Próxima consulta"],
+            [[n, f, ORIGEM_PACIENTE.get(o, o), local(cad).date() if cad else None, st, re_, local(px).date() if px else None]
+             for n, f, o, cad, st, _, re_, px in novos],
+            {4: "DD/MM/YYYY", 7: "DD/MM/YYYY"},
+        )
+        filtro = f"Contatos criados de {de:%d/%m/%Y} a {ate:%d/%m/%Y}"
+
+    elif tipo == "convenios":
+        ini, fim = _periodo(de, ate, tz)
+        sql_cv = """select coalesce(ci.name, case when p.convenio = 'particular' then 'Particular' else 'Não informado' end) as mod,
+                           a.status, s.price_cents
+                      from appointments a
+                      join patients p on p.id = a.patient_id
+                      join services s on s.id = a.service_id
+                      left join clinic_insurances ci on ci.id = p.insurance_id
+                     where a.clinic_id = %s and a.starts_at >= %s and a.starts_at < %s"""
+        params_cv: list = [clinic_id, ini, fim]
+        if prof:
+            sql_cv += " and a.professional_id = %s"
+            params_cv.append(prof)
+        rows_cv = conn.execute(sql_cv, params_cv).fetchall()
+        grupos_cv: dict[str, dict] = {}
+        for mod, st, val in rows_cv:
+            g = grupos_cv.setdefault(mod, {"realizada": 0, "faltou": 0, "cancelada": 0, "valor": 0.0})
+            if st in g:
+                g[st] += 1
+            if st == "realizada":
+                g["valor"] += (val or 0) / 100.0
+        linhas_mod = []
+        for mod, g in sorted(grupos_cv.items()):
+            base_c = g["realizada"] + g["faltou"]
+            linhas_mod.append([mod, g["realizada"], g["faltou"], g["cancelada"], (g["realizada"] / base_c) if base_c else None, g["valor"]])
+        _aba(wb, "Por convênio", ["Modalidade / Convênio", "Realizados", "Faltas", "Cancelados", "Comparecimento", "Valor estimado"],
+             linhas_mod, {5: "0%", 6: REAL})
+
+        pacs_cv = conn.execute(
+            """select p.name, p.phone, coalesce(p.convenio, 'não informado'), ci.name,
+                      (select count(*) from appointments a where a.patient_id = p.id and a.status = 'realizada'),
+                      (select max(a.starts_at) from appointments a where a.patient_id = p.id and a.status = 'realizada')
+                 from patients p left join clinic_insurances ci on ci.id = p.insurance_id
+                where p.clinic_id = %s and p.archived_at is null order by ci.name nulls last, p.name nulls last""",
+            (clinic_id,),
+        ).fetchall()
+        _aba(wb, "Pacientes", ["Paciente", "Telefone", "Modalidade", "Convênio", "Consultas realizadas", "Última consulta"],
+             [[n, f, mod, conv or "—", q, local(ult).date() if ult else None] for n, f, mod, conv, q, ult in pacs_cv],
+             {6: "DD/MM/YYYY"})
+        filtro = f"{de:%d/%m/%Y} a {ate:%d/%m/%Y}"
+
+    elif tipo == "mensagens":
+        ini, fim = _periodo(de, ate, tz)
+        rows_m = conn.execute(
+            """select kind,
+                      count(*) filter (where status in ('enviada', 'entregue', 'lida')),
+                      count(*) filter (where status = 'lida'),
+                      count(*) filter (where status = 'agendada'),
+                      count(*) filter (where status = 'falhou')
+                 from outbound_messages
+                where clinic_id = %s and created_at >= %s and created_at < %s
+                group by kind order by 2 desc, kind""",
+            (clinic_id, ini, fim),
+        ).fetchall()
+        linhas_m = []
+        for k, ok_n, lidas, fila_n, falhou_n in rows_m:
+            tentadas = ok_n + falhou_n
+            linhas_m.append([TIPO_ENVIO.get(k, k), ok_n, lidas, fila_n, falhou_n, (ok_n / tentadas) if tentadas else None])
+        _aba(wb, "Disparos por tipo", ["Tipo de mensagem", "Enviadas/Entregues", "Lidas", "Na fila", "Falharam", "Taxa de entrega"],
+             linhas_m, {6: "0%"})
+
+        camps = conn.execute(
+            """select titulo, publico, enviar_em, status, total
+                 from campaigns where clinic_id = %s and created_at >= %s and created_at < %s
+                order by enviar_em desc""",
+            (clinic_id, ini, fim),
+        ).fetchall()
+        _aba(wb, "Campanhas", ["Título", "Público", "Programada para", "Situação", "Destinatários"],
+             [[tit, str(pub), local(env) if env else None, st, tot] for tit, pub, env, st, tot in camps],
+             {3: "DD/MM/YYYY HH:MM"})
+        filtro = f"{de:%d/%m/%Y} a {ate:%d/%m/%Y}"
+
     else:
         raise ValueError("tipo")
 
@@ -253,3 +413,76 @@ def gerar(conn, clinic_id: UUID, tipo: str, *, de: date, ate: date, prof: UUID |
     saida = BytesIO()
     wb.save(saida)
     return saida.getvalue(), f"{tipo}-{date.today():%Y-%m-%d}.xlsx"
+
+
+def resumo_executivo(conn, clinic_id: UUID, *, de: date, ate: date, prof: UUID | None, meses: int = 6) -> dict:
+    """KPIs gerenciais em 1 ida ao banco para exibir na abertura da tela de Relatórios (Issue #10)."""
+    tz_nome = conn.execute("select timezone from clinics where id = %s", (clinic_id,)).fetchone()[0]
+    tz = ZoneInfo(tz_nome)
+    ini, fim = _periodo(de, ate, tz)
+    agora = relogio.agora().astimezone(tz)
+    limite_recall = agora - timedelta(days=round(meses * 30.44))
+
+    filtro_prof = "and a.professional_id = %(prof)s" if prof else ""
+    filtro_trat_prof = "and t.professional_id = %(prof)s" if prof else ""
+    params = {
+        "c": clinic_id,
+        "i": ini,
+        "f": fim,
+        "prof": prof,
+        "hoje": agora.date(),
+        "lim_rec": limite_recall,
+        "agora": relogio.agora(),
+        "mes": de.month,
+    }
+    r = conn.execute(
+        f"""select
+              (select count(*) from appointments a where a.clinic_id = %(c)s and a.starts_at >= %(i)s and a.starts_at < %(f)s
+                 and a.status = 'realizada' {filtro_prof}),
+              (select count(*) from appointments a where a.clinic_id = %(c)s and a.starts_at >= %(i)s and a.starts_at < %(f)s
+                 and a.status in ('agendada', 'confirmada') {filtro_prof}),
+              (select count(*) from appointments a where a.clinic_id = %(c)s and a.starts_at >= %(i)s and a.starts_at < %(f)s
+                 and a.status = 'faltou' {filtro_prof}),
+              (select count(*) from appointments a where a.clinic_id = %(c)s and a.starts_at >= %(i)s and a.starts_at < %(f)s
+                 and a.status = 'cancelada' {filtro_prof}),
+              coalesce((select sum(s.price_cents) from appointments a join services s on s.id = a.service_id
+                         where a.clinic_id = %(c)s and a.starts_at >= %(i)s and a.starts_at < %(f)s
+                           and a.status = 'realizada' {filtro_prof}), 0) / 100.0,
+              (select count(*) from patients p where p.clinic_id = %(c)s and p.created_at >= %(i)s and p.created_at < %(f)s),
+              (select count(*) from patients p where p.clinic_id = %(c)s and p.created_at >= %(i)s and p.created_at < %(f)s
+                 and exists (select 1 from appointments a where a.patient_id = p.id and a.status in ('agendada', 'confirmada', 'realizada'))),
+              (select count(*) from treatments t where t.clinic_id = %(c)s and t.status = 'em_andamento' {filtro_trat_prof}),
+              (select count(*) from treatments t where t.clinic_id = %(c)s and t.status = 'aguardando' {filtro_trat_prof}),
+              (select count(*) from patients p
+                 join lateral (select a.starts_at from appointments a where a.patient_id = p.id and a.status = 'realizada'
+                               order by a.starts_at desc limit 1) u on true
+                 left join lateral (select t.volta_em from treatments t where t.patient_id = p.id and t.clinic_id = p.clinic_id
+                                    and t.status = 'concluido' and t.volta_em is not null
+                                    order by t.status_desde desc limit 1) v on true
+                where p.clinic_id = %(c)s and p.archived_at is null
+                  and (case when v.volta_em is not null then v.volta_em <= %(hoje)s else u.starts_at < %(lim_rec)s end)
+                  and not exists (select 1 from appointments f where f.patient_id = p.id
+                                  and f.status in ('agendada', 'confirmada') and f.starts_at >= %(agora)s)
+                  and not exists (select 1 from treatments t where t.patient_id = p.id and t.clinic_id = p.clinic_id
+                                  and t.status in ('em_andamento', 'aguardando'))),
+              (select count(*) from patients p where p.clinic_id = %(c)s and p.archived_at is null
+                 and p.birth_date is not null and extract(month from p.birth_date) = %(mes)s)""",
+        params,
+    ).fetchone()
+
+    realizadas, marcadas, faltas, canceladas = r[0], r[1], r[2], r[3]
+    base_comp = realizadas + faltas
+    return {
+        "realizadas": realizadas,
+        "agendadas_confirmadas": marcadas,
+        "faltas": faltas,
+        "canceladas": canceladas,
+        "taxa_comparecimento_pct": round(realizadas / base_comp * 100, 1) if base_comp else None,
+        "receita_estimada_reais": round(float(r[4] or 0), 2),
+        "novos_pacientes": r[5],
+        "convertidos_no_periodo": r[6],
+        "tratamentos_ativos": r[7],
+        "tratamentos_aguardando": r[8],
+        "recall_pendentes": r[9],
+        "aniversariantes_mes": r[10],
+    }
