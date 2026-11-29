@@ -177,9 +177,9 @@ def processar_com(conn, msg: MensagemEntrada, cliente: ClienteWaha | None = None
         conn.execute("update conversations set external_chat_id = %s where id = %s", (msg.chat_id, conversa["id"]))
         conversa["external_chat_id"] = msg.chat_id
 
-    # D79: assistente pausada no WhatsApp = nada sai automático (nem resposta de áudio/foto, nem "visto"/"digitando");
-    # a mensagem fica registrada e a conversa vai direto para a equipe.
-    if isis_pausada_no_whatsapp(clinica):
+    # D79 / Issue #4: assistente pausada no WhatsApp ou contato na blacklist da IA = nada sai automático
+    # (nem transcrição de áudio, nem resposta de mídia, nem "digitando"); a mensagem fica registrada e vai para a equipe.
+    if isis_pausada_no_whatsapp(clinica) or paciente.get("ia_bloqueada"):
         texto = msg.texto or f"[{ROTULO_MIDIA.get(msg.midia or 'outro', ROTULO_MIDIA['outro'])}]"
         novas = chat.processar(conn, clinica, paciente, conversa, texto, external_id=msg.id_externo, adiar=True)
         if len(novas) >= 2:  # "1" confirma o lembrete / "PARAR": resolvidos no código, seguem valendo (D79)
@@ -187,7 +187,7 @@ def processar_com(conn, msg: MensagemEntrada, cliente: ClienteWaha | None = None
             _enviar(conn, msg.sessao, msg.chat_id, clinica["id"], conversa["id"], novas[1:], cliente)
             return
         if novas:
-            chat.responder_pendentes(conn, clinica, paciente, conversa)  # pausada: só passa para a equipe
+            chat.responder_pendentes(conn, clinica, paciente, conversa)  # passa para a equipe
         conn.commit()
         return
 

@@ -25,14 +25,21 @@ NOME_MENSAGEM = {"tratamento": "Convite para seguir o tratamento", "pos_consulta
 
 _SQL = """
 with eventos as (
-  -- situação: conversas esperando a equipe
+  -- situação: conversas esperando a equipe (contato na blacklist só aparece quando a última mensagem é dele)
   select 'humano:' || cv.id as chave, 'humano' as tipo, cv.last_message_at as quando,
-         p.id as paciente_id, p.name as nome, p.phone as telefone, null::text as extra, null::timestamptz as inicio,
+         p.id as paciente_id, p.name as nome, p.phone as telefone,
+         case when p.ia_bloqueada then 'blacklist' end as extra,
+         null::timestamptz as inicio,
          null::uuid as consulta_id, null::timestamptz as inicio_alvo,
          (select m.content from messages m where m.conversation_id = cv.id and m.clinic_id = cv.clinic_id
            and m.direction = 'in' order by m.created_at desc limit 1) as detalhe
     from conversations cv join patients p on p.id = cv.patient_id and p.clinic_id = cv.clinic_id
    where cv.clinic_id = %(c)s and cv.status = 'humano'
+     and (
+       not p.ia_bloqueada
+       or (select m.direction from messages m where m.conversation_id = cv.id and m.clinic_id = cv.clinic_id
+            order by m.created_at desc limit 1) = 'in'
+     )
   union all
   -- o que a Ísis fez na agenda e as confirmações do paciente
   -- na remarcação, o que interessa é a consulta NOVA (é ela que a agenda abre)
@@ -99,6 +106,9 @@ def _texto(linha: dict, clinica: dict, t: dict, ia: str) -> tuple[str, str]:
     at = t["atendimento"]
     tipo = linha["tipo"]
     if tipo == "humano":
+        if linha["extra"] == "blacklist":
+            quem = linha["nome"] or linha["telefone"]
+            return f"{quem} esperando contato", (linha["detalhe"] or "").strip()[:120]
         return f"{nome} aguardando atendimento humano", (linha["detalhe"] or "").strip()[:120]
     if tipo == "marcada":
         return f"{ia} marcou {t['uma']} {at}", f"{nome} · {linha['extra']} · {quando(linha['inicio'], tz)}"

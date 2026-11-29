@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bot, CalendarPlus, Check, CheckCheck, Hand, MessageSquareOff, Send, Stethoscope } from 'lucide-react'
+import { Bot, BotOff, CalendarPlus, Check, CheckCheck, Hand, MessageSquareOff, Send, Stethoscope } from 'lucide-react'
 import { AcoesArquivo } from './ArquivarContato'
 import { PainelTratamentos, Tags } from './Tratamentos'
 import { ModalNovaConsulta } from './agenda/ModalNovaConsulta'
@@ -11,7 +11,7 @@ import { useAviso } from './Aviso'
 import { Botao, Entrada, Modal, Selo, Vazio } from './ui'
 import { useTermos } from '../lib/termos'
 
-type Conversa = { conversa: { id: string; channel: string; status: 'ativa' | 'humano' | 'encerrada' } | null; mensagens: MensagemChat[] }
+type Conversa = { conversa: { id: string; channel: string; status: 'ativa' | 'humano' | 'encerrada' } | null; mensagens: MensagemChat[]; ia_bloqueada?: boolean }
 
 const AUTOR: Record<string, string> = { paciente: '', recepcao: 'Equipe', sistema: 'Sistema' }
 
@@ -60,9 +60,19 @@ export function ModalConversa({ card, onFechar }: { card: Pick<CardCrm, 'id' | '
 
   // Atualiza na hora esta janela e o que depende do modo de atendimento (não espera o aviso em tempo real)
   const qc = useQueryClient()
-  const recarregar = () => ['chat', 'kanban', 'dashboard', 'notificacoes'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }))
+  const recarregar = () => ['chat', 'kanban', 'pacientes', 'dashboard', 'notificacoes'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }))
   const assumir = useMutation({ mutationFn: () => api.post(`${base}/takeover`), onSuccess: () => { recarregar(); aviso.ok(`Você assumiu a conversa. A assistente ${ia} está pausada.`) }, onError: aviso.erro })
   const devolver = useMutation({ mutationFn: () => api.post(`${base}/release`), onSuccess: () => { recarregar(); aviso.ok(`Conversa devolvida para a assistente ${ia}.`) }, onError: aviso.erro })
+  const mudarBlacklist = useMutation({
+    mutationFn: (bloquear: boolean) => api.patch(`/clinics/${clinica.id}/patients/${card!.id}`, { ia_bloqueada: bloquear }),
+    onSuccess: (_, bloquear) => {
+      recarregar()
+      aviso.ok(bloquear
+        ? `Contato adicionado à blacklist da IA. ${ia} não vai responder; a equipe continua recebendo notificações.`
+        : `Contato removido da blacklist da IA. ${ia} pode voltar a responder.`)
+    },
+    onError: aviso.erro,
+  })
   const responder = useMutation({ mutationFn: (t: string) => api.post(`${base}/reply`, { texto: t }), onSuccess: () => { setTexto(''); recarregar(); aviso.ok('Mensagem enviada.') }, onError: aviso.erro })
 
   function enviar(e: FormEvent) {
@@ -72,13 +82,16 @@ export function ModalConversa({ card, onFechar }: { card: Pick<CardCrm, 'id' | '
 
   if (!card) return null
   const manual = conversa?.status === 'humano'
+  const iaBloqueada = !!q.data?.ia_bloqueada
   return (
     <Modal titulo={card.name ?? telefone(card.phone)} aberto onFechar={onFechar} largura="max-w-2xl">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-sm text-muted">
+        <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
           {telefone(card.phone)}
           {conversa && <Selo>{conversa.channel === 'web' ? 'Chat web' : 'WhatsApp'}</Selo>}
-          {conversa && (manual ? <Selo cor="ambar"><Hand className="size-3" />Atendimento manual</Selo> : <Selo><Bot className="size-3" />{ia} respondendo</Selo>)}
+          {iaBloqueada
+            ? <Selo cor="vermelho"><BotOff className="size-3" />Blacklist da IA</Selo>
+            : conversa && (manual ? <Selo cor="ambar"><Hand className="size-3" />Atendimento manual</Selo> : <Selo><Bot className="size-3" />{ia} respondendo</Selo>)}
         </div>
         <div className="flex flex-wrap gap-2">
           {/* Etapa 21: tratamento abre numa janela, como o botão de atendimento */}
@@ -86,9 +99,20 @@ export function ModalConversa({ card, onFechar }: { card: Pick<CardCrm, 'id' | '
             <Stethoscope className="size-4" />Tratamento
             {abertos.length > 0 && <span className="rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-contrast">{abertos.length}</span>}
           </Botao>
-          {conversa && (manual
-            ? <Botao variante="secundario" disabled={devolver.isPending} onClick={() => devolver.mutate()}><Bot className="size-4" />Devolver para {ia}</Botao>
-            : <Botao variante="secundario" disabled={assumir.isPending} onClick={() => assumir.mutate()}><Hand className="size-4" />Assumir conversa</Botao>)}
+          {iaBloqueada ? (
+            <Botao variante="secundario" disabled={mudarBlacklist.isPending} onClick={() => mudarBlacklist.mutate(false)}>
+              <Bot className="size-4" />Tirar da blacklist
+            </Botao>
+          ) : (
+            <>
+              {conversa && (manual
+                ? <Botao variante="secundario" disabled={devolver.isPending} onClick={() => devolver.mutate()}><Bot className="size-4" />Devolver para {ia}</Botao>
+                : <Botao variante="secundario" disabled={assumir.isPending} onClick={() => assumir.mutate()}><Hand className="size-4" />Assumir conversa</Botao>)}
+              <Botao variante="secundario" disabled={mudarBlacklist.isPending} onClick={() => mudarBlacklist.mutate(true)}>
+                <BotOff className="size-4" />Blacklist IA
+              </Botao>
+            </>
+          )}
           {/* Etapa 29 (D112): tirar das listas o contato que entrou por engano */}
           <AcoesArquivo contato={card} onFeito={() => onFechar()} />
         </div>

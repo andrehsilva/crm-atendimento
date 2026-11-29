@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { FolderOpen, NotebookPen, Pencil, Search, Stethoscope, Users } from 'lucide-react'
+import { BotOff, FolderOpen, NotebookPen, Pencil, Search, Stethoscope, Users } from 'lucide-react'
 import { api, type ConveniosClinica, type Etapa, type Paciente } from '../lib/api'
 import { useClinica } from '../lib/clinica'
 import { dataCurta, telefone } from '../lib/formato'
@@ -28,12 +28,15 @@ const ACAO = 'inline-grid size-9 place-items-center rounded-xl border border-lin
 export function Clientes() {
   const { clinica } = useClinica()
   const pal = useTermos()
+  const aviso = useAviso()
+  const qc = useQueryClient()
   const tz = clinica.timezone
   const [busca, setBusca] = useState('')
   const [termo, setTermo] = useState('')
   const [editando, setEditando] = useState<Paciente | null>(null)
   const [notas, setNotas] = useState<Paciente | null>(null)
   const [tratando, setTratando] = useState<Paciente | null>(null)
+  const [bloqueandoNovo, setBloqueandoNovo] = useState(false)
   const [tag, setTag] = useState('') // filtro por tag automática (D90)
 
   useEffect(() => {
@@ -42,23 +45,58 @@ export function Clientes() {
   }, [busca])
 
   const [arquivados, setArquivados] = useState(false) // Etapa 29 (D112)
+  const [soBlacklist, setSoBlacklist] = useState(false) // Issue #4: blacklist da IA
   const q = useQuery({
-    queryKey: ['pacientes', clinica.id, termo, arquivados],
+    queryKey: ['pacientes', clinica.id, termo, arquivados, soBlacklist],
     queryFn: () => {
       const qs = new URLSearchParams()
       if (termo) qs.set('busca', termo)
       if (arquivados) qs.set('arquivados', 'true')
+      if (soBlacklist) qs.set('blacklist', 'true')
       return api.get<Paciente[]>(`/clinics/${clinica.id}/patients${qs.size ? `?${qs}` : ''}`)
     },
+  })
+  const alternarBlacklist = useMutation({
+    mutationFn: (p: Paciente) => api.patch(`/clinics/${clinica.id}/patients/${p.id}`, { ia_bloqueada: !p.ia_bloqueada }),
+    onSuccess: (_, p) => {
+      ;['pacientes', 'kanban', 'dashboard', 'notificacoes', 'chat'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }))
+      const nome = p.name ?? telefone(p.phone)
+      aviso.ok(!p.ia_bloqueada
+        ? `${nome} adicionado à blacklist da IA: ${clinica.nome_assistente} não vai responder.`
+        : `${nome} removido da blacklist da IA.`)
+    },
+    onError: aviso.erro,
   })
   const lista = (q.data ?? []).filter((p) => !tag || p.tags.some((t) => t.codigo === tag))
   const celular = useCelular()
 
-  if (celular) return <ClientesCelular lista={lista} carregando={q.isLoading} busca={busca} onBusca={setBusca} />
+  if (celular) {
+    return (
+      <>
+        <ClientesCelular
+          lista={lista}
+          carregando={q.isLoading}
+          busca={busca}
+          onBusca={setBusca}
+          soBlacklist={soBlacklist}
+          onSoBlacklist={setSoBlacklist}
+          onAlternarBlacklist={(p) => alternarBlacklist.mutate(p)}
+          alternando={alternarBlacklist.isPending}
+          onNovoBloqueio={() => setBloqueandoNovo(true)}
+        />
+        <ModalBloquearNumero aberto={bloqueandoNovo} onFechar={() => setBloqueandoNovo(false)} />
+      </>
+    )
+  }
 
   return (
     <>
-      <PageHeader titulo="Leads / Clientes" subtitulo={`${pal.Clientes} e contatos`} />
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <PageHeader titulo="Leads / Clientes" subtitulo={`${pal.Clientes} e contatos`} />
+        <Botao variante="secundario" onClick={() => setBloqueandoNovo(true)}>
+          <BotOff className="size-4" />Bloquear número na IA
+        </Botao>
+      </div>
       <div className="rounded-3xl bg-surface p-5">
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <div className="relative w-full max-w-sm">
@@ -72,6 +110,10 @@ export function Clientes() {
             <option value="em_tratamento">Em tratamento</option>
             <option value="aguardando">Aguardando</option>
           </Seletor>
+          <label className="flex items-center gap-2 text-sm text-muted">
+            <input type="checkbox" checked={soBlacklist} onChange={(e) => setSoBlacklist(e.target.checked)} className="size-4 accent-[var(--primary)]" />
+            Só blacklist da IA
+          </label>
           <label className="flex items-center gap-2 text-sm text-muted">
             <input type="checkbox" checked={arquivados} onChange={(e) => setArquivados(e.target.checked)} className="size-4 accent-[var(--primary)]" />
             Ver só arquivados
@@ -104,7 +146,10 @@ export function Clientes() {
                           <Retrato nome={p.name} src={p.foto_versao ? `/api/clinics/${clinica.id}/patients/${p.id}/foto?v=${p.foto_versao}` : null} />
                           <span className="min-w-0">
                             {p.name ?? <span className="text-muted">sem nome</span>}
-                            <Tags tags={p.tags} className="mt-1 flex" />
+                            <div className="mt-1 flex flex-wrap items-center gap-1">
+                              {p.ia_bloqueada && <Selo cor="vermelho"><BotOff className="size-3" />Blacklist da IA</Selo>}
+                              <Tags tags={p.tags} />
+                            </div>
                           </span>
                         </span>
                       </td>
@@ -135,6 +180,19 @@ export function Clientes() {
                             onClick={() => setTratando(p)} className={ACAO}>
                             <Stethoscope className="size-[18px]" strokeWidth={1.75} />
                           </button>
+                          <button
+                            type="button"
+                            disabled={alternarBlacklist.isPending}
+                            title={p.ia_bloqueada ? 'Remover da blacklist da IA' : `Colocar na blacklist da IA (${clinica.nome_assistente} não responde)`}
+                            aria-label={p.ia_bloqueada ? `Remover ${p.name ?? telefone(p.phone)} da blacklist da IA` : `Colocar ${p.name ?? telefone(p.phone)} na blacklist da IA`}
+                            aria-pressed={p.ia_bloqueada}
+                            onClick={() => alternarBlacklist.mutate(p)}
+                            className={p.ia_bloqueada
+                              ? `${ACAO} !border-[#c0362e]/40 !bg-[#fce8e6] !text-[#c0362e] dark:!bg-[#4a2220] dark:!text-[#f3a29b]`
+                              : ACAO}
+                          >
+                            <BotOff className="size-[18px]" strokeWidth={1.75} />
+                          </button>
                           <button type="button" title="Editar cadastro" aria-label={`Editar ${p.name ?? ''}`} onClick={() => setEditando(p)} className={ACAO}>
                             <Pencil className="size-[18px]" strokeWidth={1.75} />
                           </button>
@@ -151,6 +209,7 @@ export function Clientes() {
         )}
       </div>
       <ModalEditar paciente={editando} onFechar={() => setEditando(null)} />
+      <ModalBloquearNumero aberto={bloqueandoNovo} onFechar={() => setBloqueandoNovo(false)} />
       <ModalObservacoes paciente={notas} onFechar={() => setNotas(null)} />
       <Modal titulo={`Tratamentos · ${tratando?.name ?? ''}`} aberto={!!tratando} onFechar={() => setTratando(null)} largura="max-w-2xl">
         {tratando && <PainelTratamentos pacienteId={tratando.id} />}
@@ -168,6 +227,7 @@ function ModalEditar({ paciente, onFechar }: { paciente: Paciente | null; onFech
   const [foto, setFoto] = useState<number | null>(null)
   // Etapa 22 (D94): '' = não informado · 'particular' · 'convenio' (sem lista) · id de um convênio da lista
   const [conv, setConv] = useState('')
+  const [iaBloqueada, setIaBloqueada] = useState(false)
   const qc = useQueryClient()
   const lista = useQuery({
     queryKey: ['config', 'convenios', clinica.id],
@@ -179,6 +239,7 @@ function ModalEditar({ paciente, onFechar }: { paciente: Paciente | null; onFech
     setNasc(paciente?.birth_date ?? '')
     setFoto(paciente?.foto_versao ?? null)
     setConv(paciente?.insurance_id ?? paciente?.convenio ?? '')
+    setIaBloqueada(!!paciente?.ia_bloqueada)
   }, [paciente])
   const urlFoto = `/clinics/${clinica.id}/patients/${paciente?.id}/foto`
   const mudarFoto = useMutation({
@@ -197,8 +258,13 @@ function ModalEditar({ paciente, onFechar }: { paciente: Paciente | null; onFech
       name: nome || null, birth_date: nasc || null,
       convenio: conv === '' ? null : conv === 'particular' ? 'particular' : 'convenio',
       insurance_id: conv && conv !== 'particular' && conv !== 'convenio' ? conv : null,
+      ia_bloqueada: iaBloqueada,
     }),
-    onSuccess: () => { aviso.ok(`${pal.Cliente} atualizado`); onFechar() },
+    onSuccess: () => {
+      ;['pacientes', 'kanban', 'dashboard', 'notificacoes', 'chat'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }))
+      aviso.ok(`${pal.Cliente} atualizado`)
+      onFechar()
+    },
     onError: aviso.erro,
   })
 
@@ -224,6 +290,15 @@ function ModalEditar({ paciente, onFechar }: { paciente: Paciente | null; onFech
             {(!(lista.data?.convenios ?? []).some((c) => c.active) || conv === 'convenio') && <option value="convenio">Convênio</option>}
           </Seletor>
         </Campo>
+        <label className="flex items-start gap-2.5 rounded-2xl border border-line p-3 text-sm">
+          <input type="checkbox" checked={iaBloqueada} onChange={(e) => setIaBloqueada(e.target.checked)} className="mt-0.5 size-4 accent-[var(--primary)]" />
+          <span>
+            <b className="block">Blacklist da IA ({clinica.nome_assistente} não responde)</b>
+            <span className="mt-0.5 block text-xs text-muted">
+              Ideal para fornecedores e contatos internos: as mensagens chegam normalmente para a equipe com notificação, sem resposta automática.
+            </span>
+          </span>
+        </label>
       </div>
       <div className="mt-6 flex justify-end gap-2">
         <Botao variante="fantasma" onClick={onFechar}>Cancelar</Botao>
@@ -233,27 +308,109 @@ function ModalEditar({ paciente, onFechar }: { paciente: Paciente | null; onFech
   )
 }
 
-/** Etapa 33: Clientes no celular — só nome, telefone e um botão para registrar um comentário. */
-function ClientesCelular({ lista, carregando, busca, onBusca }: {
-  lista: Paciente[]; carregando: boolean; busca: string; onBusca: (v: string) => void
+/** Issue #4: adicionar qualquer número à blacklist da IA, mesmo antes de ele mandar a primeira mensagem. */
+function ModalBloquearNumero({ aberto, onFechar }: { aberto: boolean; onFechar: () => void }) {
+  const { clinica } = useClinica()
+  const aviso = useAviso()
+  const qc = useQueryClient()
+  const [tel, setTel] = useState('')
+  const [nome, setNome] = useState('')
+  const fechar = () => { setTel(''); setNome(''); onFechar() }
+  const salvar = useMutation({
+    mutationFn: () => api.post(`/clinics/${clinica.id}/patients/blacklist`, {
+      telefone: tel.trim(),
+      nome: nome.trim() || null,
+    }),
+    onSuccess: () => {
+      ;['pacientes', 'kanban', 'dashboard', 'notificacoes', 'chat'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }))
+      aviso.ok(`Número adicionado à blacklist da IA. ${clinica.nome_assistente} não vai responder a este contato.`)
+      fechar()
+    },
+    onError: aviso.erro,
+  })
+  function enviar(e: FormEvent) {
+    e.preventDefault()
+    if (tel.trim()) salvar.mutate()
+  }
+  return (
+    <Modal titulo="Bloquear número na IA" aberto={aberto} onFechar={fechar}>
+      <form onSubmit={enviar} className="space-y-4">
+        <p className="text-sm text-muted">
+          A assistente {clinica.nome_assistente} nunca responde automaticamente a contatos da blacklist.
+          Quando esse número escrever, a mensagem chega normalmente com notificação para a equipe.
+        </p>
+        <Campo rotulo="Telefone (com DDD)" ajuda="Ex.: (16) 99112-4578">
+          <Entrada value={tel} onChange={(e) => setTel(e.target.value)} placeholder="(16) 99112-4578" required autoFocus />
+        </Campo>
+        <Campo rotulo="Nome ou identificação (opcional)" ajuda="Ex.: Fornecedor Dental">
+          <Entrada value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Fornecedor" />
+        </Campo>
+        <div className="mt-6 flex justify-end gap-2">
+          <Botao variante="fantasma" onClick={fechar}>Cancelar</Botao>
+          <Botao type="submit" disabled={!tel.trim() || salvar.isPending}>
+            <BotOff className="size-4" />{salvar.isPending ? 'Salvando…' : 'Colocar na blacklist'}
+          </Botao>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+/** Etapa 33: Clientes no celular — nome, telefone, blacklist da IA e botão para registrar comentário. */
+function ClientesCelular({
+  lista, carregando, busca, onBusca, soBlacklist, onSoBlacklist, onAlternarBlacklist, alternando, onNovoBloqueio,
+}: {
+  lista: Paciente[]
+  carregando: boolean
+  busca: string
+  onBusca: (v: string) => void
+  soBlacklist: boolean
+  onSoBlacklist: (v: boolean) => void
+  onAlternarBlacklist: (p: Paciente) => void
+  alternando: boolean
+  onNovoBloqueio: () => void
 }) {
   const pal = useTermos()
   const [comentando, setComentando] = useState<Paciente | null>(null)
   return (
     <div className="flex flex-col gap-3">
-      <h1 className="text-2xl font-bold tracking-tight">{pal.Clientes}</h1>
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-2xl font-bold tracking-tight">{pal.Clientes}</h1>
+        <Botao variante="secundario" onClick={onNovoBloqueio} className="!px-3 !py-1.5 text-xs">
+          <BotOff className="size-3.5" />Bloquear IA
+        </Botao>
+      </div>
       <div className="relative">
         <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
         <Entrada className="w-full pl-9" placeholder="Buscar por nome ou telefone" value={busca} onChange={(e) => onBusca(e.target.value)} />
       </div>
+      <label className="flex items-center gap-2 text-sm text-muted">
+        <input type="checkbox" checked={soBlacklist} onChange={(e) => onSoBlacklist(e.target.checked)} className="size-4 accent-[var(--primary)]" />
+        Só blacklist da IA
+      </label>
       {!lista.length && <Vazio icone={<Users className="size-8" />} texto={carregando ? 'Carregando…' : `Nenhum ${pal.cliente} encontrado.`} />}
       <ul className="flex flex-col divide-y divide-line rounded-2xl bg-surface">
         {lista.map((p) => (
-          <li key={p.id} className="flex items-center gap-3 px-4 py-3">
+          <li key={p.id} className="flex items-center gap-2 px-4 py-3">
             <div className="min-w-0 flex-1">
               <div className={`truncate font-medium ${p.name ? '' : 'text-muted'}`}>{p.name ?? 'Sem nome'}</div>
               <div className="text-sm text-muted">{telefone(p.phone)}</div>
+              {p.ia_bloqueada && <Selo cor="vermelho" className="mt-1"><BotOff className="size-3" />Blacklist da IA</Selo>}
             </div>
+            <button
+              type="button"
+              disabled={alternando}
+              onClick={() => onAlternarBlacklist(p)}
+              aria-label={p.ia_bloqueada ? `Remover ${p.name ?? telefone(p.phone)} da blacklist da IA` : `Colocar ${p.name ?? telefone(p.phone)} na blacklist da IA`}
+              aria-pressed={p.ia_bloqueada}
+              className={`grid size-9 shrink-0 place-items-center rounded-xl border ${
+                p.ia_bloqueada
+                  ? 'border-[#c0362e]/40 bg-[#fce8e6] text-[#c0362e] dark:bg-[#4a2220] dark:text-[#f3a29b]'
+                  : 'border-line text-muted active:bg-surface-muted'
+              }`}
+            >
+              <BotOff className="size-4" />
+            </button>
             <button type="button" onClick={() => setComentando(p)}
               className="flex shrink-0 items-center gap-1.5 rounded-xl border border-line px-3 py-2 text-sm text-primary active:bg-primary-soft">
               <NotebookPen className="size-4" />Comentar

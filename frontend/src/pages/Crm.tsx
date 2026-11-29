@@ -1,7 +1,7 @@
 import { useState, type DragEvent } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { Bot, CalendarDays, Copy, Hand, Inbox, MessageSquare, User } from 'lucide-react'
+import { Bot, BotOff, CalendarDays, Copy, Hand, Inbox, MessageSquare, User } from 'lucide-react'
 import { api, type CardCrm, type Etapa } from '../lib/api'
 import { useClinica } from '../lib/clinica'
 import { dataHora, hojeYmd, horasDesde, partes, telefone, tempoParado } from '../lib/formato'
@@ -197,9 +197,11 @@ function CardLead({ card, cor, titulo, tz, onDragStart, onDragEnd, onAbrir }: {
     <article draggable onDragStart={onDragStart} onDragEnd={onDragEnd} onClick={onAbrir} title="Clique para ver detalhes ou abrir na agenda"
       className="cursor-grab rounded-2xl bg-surface p-4 shadow-sm ring-1 ring-line active:cursor-grabbing">
       <div className="mb-3 flex flex-col items-end gap-1.5">
-        {card.atendimento_manual
-          ? <Selo cor="ambar"><Hand className="size-3" />Atendimento manual</Selo>
-          : <Selo><Bot className="size-3" />Atendimento automático</Selo>}
+        {card.ia_bloqueada
+          ? <Selo cor="vermelho"><BotOff className="size-3" />Blacklist da IA</Selo>
+          : card.atendimento_manual
+            ? <Selo cor="ambar"><Hand className="size-3" />Atendimento manual</Selo>
+            : <Selo><Bot className="size-3" />Atendimento automático</Selo>}
         <Tags tags={card.tags} className="justify-end" />
       </div>
       <div className="flex items-center gap-3">

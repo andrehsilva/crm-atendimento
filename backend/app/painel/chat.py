@@ -92,7 +92,9 @@ def processar(conn, clinica: dict, paciente: dict, conversa: dict, texto: str,
     crm.registrar(conn, clinica["id"], paciente["id"], "conversando", "paciente")
 
     # RN-MS-04 / RN-DP-04: "1" confirma o lembrete e "PARAR" desliga disparos — resolvidos no código, sem IA
-    if responder and (direta := lembretes.tratar_resposta(conn, clinica, paciente, conversa, texto, relogio.agora())):
+    if responder and not paciente.get("ia_bloqueada") and (
+        direta := lembretes.tratar_resposta(conn, clinica, paciente, conversa, texto, relogio.agora())
+    ):
         novas.append(_gravar(conn, clinica["id"], conversa["id"], "out", "isis", direta))
         avisar(conn, clinica["id"], "conversa", conversa["id"])
         return novas
@@ -130,14 +132,16 @@ def _responder(conn, clinica: dict, paciente: dict, conversa: dict, texto: str, 
     ia = config_da_clinica(conn, clinica["id"])
     teto_atingido = ia is not None and uso_ia.pausada(conn, clinica["id"])
     pausada_wpp = conversa.get("channel") == "whatsapp" and isis_pausada_no_whatsapp(clinica)  # D79
-    if ia is None or teto_atingido or pausada_wpp:
+    bloqueado_ia = bool(paciente.get("ia_bloqueada"))
+    if ia is None or teto_atingido or pausada_wpp or bloqueado_ia:
         # D46: sem IA = assistente desligada. D45: teto do mês atingido = assistente pausa e o paciente é avisado.
-        # D79: Ísis pausada no WhatsApp pela clínica. Em todos os casos a conversa vai direto para a equipe.
+        # D79: Ísis pausada no WhatsApp pela clínica. Issue #4: contato na blacklist da IA.
+        # Em todos os casos a conversa vai direto para a equipe.
         if conversa["status"] != "humano":
             conn.execute("update conversations set status = 'humano' where id = %s", (conversa["id"],))
             conversa["status"] = "humano"
             crm.registrar(conn, clinica["id"], paciente["id"], "aguardando_humano", "sistema")
-            if teto_atingido and not pausada_wpp:
+            if teto_atingido and not pausada_wpp and not bloqueado_ia:
                 novas.append(_gravar(conn, clinica["id"], conversa["id"], "out", "isis", isis.AVISO_EQUIPE))
         avisar(conn, clinica["id"], "conversa", conversa["id"])
         return novas

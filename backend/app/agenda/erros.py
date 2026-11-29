@@ -34,6 +34,7 @@ STATUS_HTTP = {
     "LOGO_INVALIDA": 422,
     "LOGO_GRANDE": 413,
     "IA_DESLIGADA": 409,
+    "IA_BLOQUEADA": 409,
 }
 
 

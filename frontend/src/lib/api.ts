@@ -140,6 +140,7 @@ export type CardCrm = {
   last_activity_at: string
   created_at: string
   atendimento_manual: boolean
+  ia_bloqueada: boolean
   recorrente: boolean
   tags: TagCliente[]
   consulta_id: string | null
@@ -186,6 +187,7 @@ export type Paciente = {
   phone: string
   /** Etapa 29 (D112): arquivado sai das listas; tem_consultas decide se dá para excluir de vez */
   arquivado_em: string | null
+  ia_bloqueada: boolean
   tem_consultas: boolean
   birth_date: string | null
   drive_url: string | null

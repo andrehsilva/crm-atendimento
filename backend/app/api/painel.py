@@ -104,7 +104,10 @@ def dashboard(clinic_id: UUID, profissional: UUID | None = None, conn: Conn = De
     parado_horas = 24
     r = conn.execute(
         """select
-             (select count(*) from conversations where clinic_id = %(c)s and status = 'humano'),
+             (select count(*) from conversations cv join patients p on p.id = cv.patient_id and p.clinic_id = cv.clinic_id
+                where cv.clinic_id = %(c)s and cv.status = 'humano'
+                  and (not p.ia_bloqueada or (select m.direction from messages m where m.conversation_id = cv.id
+                                                and m.clinic_id = cv.clinic_id order by m.created_at desc limit 1) = 'in')),
              (select count(*) from patients where clinic_id = %(c)s and crm_stage = 'novo_contato'
                 and archived_at is null and last_activity_at < now() - make_interval(hours => %(h)s)),
              (select count(*) from outbound_messages where clinic_id = %(c)s and status = 'agendada')""",
@@ -116,7 +119,10 @@ def dashboard(clinic_id: UUID, profissional: UUID | None = None, conn: Conn = De
                   (select m.content from messages m where m.conversation_id = cv.id and m.clinic_id = cv.clinic_id
                    order by m.created_at desc limit 1) as ultima_mensagem
            from conversations cv join patients p on p.id = cv.patient_id and p.clinic_id = cv.clinic_id
-           where cv.clinic_id = %s and cv.status = 'humano' order by cv.last_message_at limit 50""",
+           where cv.clinic_id = %s and cv.status = 'humano'
+             and (not p.ia_bloqueada or (select m.direction from messages m where m.conversation_id = cv.id
+                                           and m.clinic_id = cv.clinic_id order by m.created_at desc limit 1) = 'in')
+           order by cv.last_message_at limit 50""",
         (clinic_id,),
     ).fetchall()
     parados = _cur(conn).execute(
@@ -160,6 +166,7 @@ def kanban(clinic_id: UUID, conn: Conn = Depends(get_conn)):
     servico.carregar_clinica(conn, clinic_id)
     cards = _cur(conn).execute(
         """select p.id, p.name, p.phone, p.crm_stage, p.stage_changed_at, p.last_event, p.last_activity_at, p.created_at,
+                  p.ia_bloqueada,
                   coalesce(bool_or(cv.status = 'humano'), false) as atendimento_manual,
                   (select count(*) from appointments a where a.patient_id = p.id and a.status = 'realizada') > 0 as recorrente,
                   prox.id as consulta_id, prox.starts_at as proxima_consulta, prox.procedimento,
@@ -206,10 +213,11 @@ def mover_card(clinic_id: UUID, patient_id: UUID, body: MudancaEtapa, conn: Conn
 # Leads / Clientes
 # ---------------------------------------------------------------------------
 @router.get("/clinics/{clinic_id}/patients", summary="Pacientes e contatos")
-def pacientes(clinic_id: UUID, busca: str | None = None, arquivados: bool = False, conn: Conn = Depends(get_conn)):
+def pacientes(clinic_id: UUID, busca: str | None = None, arquivados: bool = False, blacklist: bool = False,
+              conn: Conn = Depends(get_conn)):
     servico.carregar_clinica(conn, clinic_id)
     sql = """select p.id, p.name, p.phone, p.birth_date, p.origin, p.crm_stage, p.created_at, p.drive_url,
-                    p.convenio, p.insurance_id, p.archived_at as arquivado_em,
+                    p.convenio, p.insurance_id, p.archived_at as arquivado_em, p.ia_bloqueada,
                     exists(select 1 from appointments a where a.patient_id = p.id) as tem_consultas,
                     (select count(*) from patient_notes n where n.patient_id = p.id) as notas,
                     pr.name as dentista_referencia,
@@ -221,6 +229,8 @@ def pacientes(clinic_id: UUID, busca: str | None = None, arquivados: bool = Fals
              where p.clinic_id = %s"""
     # Etapa 29 (D112): arquivados ficam fora da lista; o filtro "arquivados" mostra só eles
     sql += " and p.archived_at is not null" if arquivados else " and p.archived_at is null"
+    if blacklist:
+        sql += " and p.ia_bloqueada"
     params: list = [relogio.agora(), clinic_id]
     if busca:
         sql += " and (p.name ilike %s or p.phone like %s)"
@@ -233,28 +243,70 @@ class EdicaoPaciente(BaseModel):
     birth_date: date | None = None
     convenio: Literal["particular", "convenio"] | None = None  # Etapa 22 (D94); null = não informado
     insurance_id: UUID | None = None
+    ia_bloqueada: bool | None = None  # Issue #4: blacklist da IA
+
+
+class NovoBloqueioIA(BaseModel):
+    telefone: str = Field(min_length=8, max_length=30)
+    nome: str | None = Field(None, max_length=200)
+
+
+@router.post("/clinics/{clinic_id}/patients/blacklist", status_code=201, summary="Adicionar número à blacklist da IA")
+def bloquear_numero_ia(clinic_id: UUID, body: NovoBloqueioIA, conn: Conn = Depends(get_conn)):
+    servico.carregar_clinica(conn, clinic_id)
+    p = servico.obter_ou_criar_paciente(conn, clinic_id, body.telefone, body.nome, origem="manual")
+    p = _cur(conn).execute(
+        """update patients set ia_bloqueada = true, archived_at = null
+           where clinic_id = %s and id = %s
+           returning id, name, phone, ia_bloqueada""",
+        (clinic_id, p["id"]),
+    ).fetchone()
+    conn.execute(
+        "update conversations set status = 'humano' where clinic_id = %s and patient_id = %s and status = 'ativa'",
+        (clinic_id, p["id"]),
+    )
+    avisar(conn, clinic_id, "crm", p["id"])
+    avisar(conn, clinic_id, "conversa", p["id"])
+    return p
 
 
 @router.patch("/clinics/{clinic_id}/patients/{patient_id}", summary="Editar paciente")
 def editar_paciente(clinic_id: UUID, patient_id: UUID, body: EdicaoPaciente, conn: Conn = Depends(get_conn)):
     servico.carregar_clinica(conn, clinic_id)
     campos = body.model_dump(exclude_unset=True)
+    if campos.get("ia_bloqueada") is None:
+        campos.pop("ia_bloqueada", None)
     if not campos:
         raise AgendaError("DADOS_INVALIDOS", "Nada para alterar.")
+    antes = conn.execute("select ia_bloqueada from patients where clinic_id = %s and id = %s", (clinic_id, patient_id)).fetchone()
+    if not antes:
+        raise AgendaError("DADOS_INVALIDOS", "Paciente não encontrado.")
+    era_bloqueada = bool(antes[0])
     if "convenio" in campos or "insurance_id" in campos:  # validado à parte: o convênio precisa ser desta clínica
-        _paciente_da_clinica(conn, clinic_id, patient_id)
         convenios.editar_paciente(conn, clinic_id, patient_id, campos.pop("convenio", None), campos.pop("insurance_id", None))
         if not campos:
             avisar(conn, clinic_id, "crm", patient_id)
-            return _cur(conn).execute("select id, name, phone, birth_date, convenio, insurance_id from patients "
+            return _cur(conn).execute("select id, name, phone, birth_date, convenio, insurance_id, ia_bloqueada from patients "
                                       "where clinic_id = %s and id = %s", (clinic_id, patient_id)).fetchone()
+    bloqueio = campos.get("ia_bloqueada") if "ia_bloqueada" in campos else None
     sets = ", ".join(f"{k} = %s" for k in campos)  # chaves vêm do modelo, não do usuário
     p = _cur(conn).execute(
-        f"update patients set {sets} where clinic_id = %s and id = %s returning id, name, phone, birth_date",
+        f"update patients set {sets} where clinic_id = %s and id = %s "
+        "returning id, name, phone, birth_date, convenio, insurance_id, ia_bloqueada",
         [*campos.values(), clinic_id, patient_id],
     ).fetchone()
-    if not p:
-        raise AgendaError("DADOS_INVALIDOS", "Paciente não encontrado.")
+    if bloqueio is True and not era_bloqueada:
+        conn.execute(
+            "update conversations set status = 'humano' where clinic_id = %s and patient_id = %s and status = 'ativa'",
+            (clinic_id, patient_id),
+        )
+        avisar(conn, clinic_id, "conversa", patient_id)
+    elif bloqueio is False and era_bloqueada:
+        conn.execute(
+            "update conversations set status = 'ativa' where clinic_id = %s and patient_id = %s and status = 'humano'",
+            (clinic_id, patient_id),
+        )
+        avisar(conn, clinic_id, "conversa", patient_id)
     avisar(conn, clinic_id, "crm", patient_id)
     return p
 
@@ -388,14 +440,16 @@ async def eventos(clinic_id: UUID, request: Request):
 @router.get("/clinics/{clinic_id}/patients/{patient_id}/conversation", summary="Conversa do paciente (histórico)")
 def conversa_do_paciente(clinic_id: UUID, patient_id: UUID, conn: Conn = Depends(get_conn)):
     servico.carregar_clinica(conn, clinic_id)
+    p = conn.execute("select ia_bloqueada from patients where clinic_id = %s and id = %s", (clinic_id, patient_id)).fetchone()
+    ia_bloqueada = bool(p[0]) if p else False
     c = _cur(conn).execute(
         """select id, channel, status, last_message_at from conversations
            where clinic_id = %s and patient_id = %s order by last_message_at desc limit 1""",
         (clinic_id, patient_id),
     ).fetchone()
     if not c:
-        return {"conversa": None, "mensagens": []}
-    return {"conversa": c, "mensagens": chat.historico(conn, c["id"], limite=200)}
+        return {"conversa": None, "mensagens": [], "ia_bloqueada": ia_bloqueada}
+    return {"conversa": c, "mensagens": chat.historico(conn, c["id"], limite=200), "ia_bloqueada": ia_bloqueada}
 
 
 def _mudar_atendimento(conn, clinic_id: UUID, conversa_id: UUID, status: str, evento: str) -> dict:
@@ -425,8 +479,15 @@ def devolver(clinic_id: UUID, conversa_id: UUID, conn: Conn = Depends(get_conn))
     if uso_ia.pausada(conn, clinic_id):
         raise AgendaError("IA_DESLIGADA", "A assistente está pausada: o teto de gasto do mês foi atingido. "
                                           "Aumente o teto em Configurações › Uso da IA.")
-    canal = conn.execute("select channel from conversations where clinic_id = %s and id = %s", (clinic_id, conversa_id)).fetchone()
-    if canal and canal[0] == "whatsapp" and isis_pausada_no_whatsapp(servico.carregar_clinica(conn, clinic_id)):
+    row = conn.execute(
+        """select cv.channel, p.ia_bloqueada
+           from conversations cv join patients p on p.id = cv.patient_id and p.clinic_id = cv.clinic_id
+           where cv.clinic_id = %s and cv.id = %s""",
+        (clinic_id, conversa_id),
+    ).fetchone()
+    if row and row[1]:
+        raise AgendaError("IA_BLOQUEADA", "Este contato está na blacklist da IA. Remova da blacklist em Clientes para devolver para a assistente.")
+    if row and row[0] == "whatsapp" and isis_pausada_no_whatsapp(servico.carregar_clinica(conn, clinic_id)):
         raise AgendaError("IA_DESLIGADA", "A assistente está pausada no WhatsApp. Retome em Configurações › Canais.")
     return _mudar_atendimento(conn, clinic_id, conversa_id, "ativa", "devolvido_para_isis")
 
