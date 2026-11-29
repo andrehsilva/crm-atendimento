@@ -17,12 +17,12 @@ from app.painel.avisos import link_maps, orientacao_primeira_visita
 # O id "classico" continua no banco; o layout dele foi refeito como "Elegante" (pedido do usuário, 20/11/2026).
 LAYOUTS = {
     "classico": ("Elegante", "Editorial de clínica boutique: retrato emoldurado, tipografia serifada e menu refinado."),
-    "moderno": ("Moderno", "Visual arquitetônico na cor da marca, grade da semana e procedimentos interativos."),
+    "moderno": ("Moderno", "Estúdio contemporâneo em fundo claro (Bento Grid), retrato em cartão limpo e grade semanal."),
     "acolhedor": ("Acolhedor", "Apresentação próxima em tom suave, conversa pronta no WhatsApp e leitura leve."),
 }
 DIAS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"]
 FONTES = {"fraunces.woff2", "bricolage.woff2", "nunito.woff2"}
-SCRIPTS = {"carrossel.js"}
+SCRIPTS = {"carrossel.js", "widget.js"}
 
 # 11B: seções que a clínica liga/desliga e ordena (o topo com a equipe fica sempre no começo)
 SECOES = {"sobre": "Sobre", "procedimentos": "Procedimentos", "galeria": "Galeria de fotos", "visita": "Horários e endereço"}
@@ -37,9 +37,13 @@ def conteudo(conn, clinic_id: UUID) -> dict:
     ordem += [x for x in SECOES if x not in ordem]
     return {
         "textos": {k: (textos.get(k) or "").strip() for k in ("titulo", "frase", "sobre")},
-        "secoes": {"ordem": ordem, "ocultas": [x for x in sec.get("ocultas", []) if x in SECOES],
-                   "equipe_no_topo": sec.get("equipe_no_topo", True) is not False,
-                   "procedimentos_ocultos": [str(x) for x in sec.get("procedimentos_ocultos", [])]},
+        "secoes": {
+            "ordem": ordem,
+            "ocultas": [x for x in sec.get("ocultas", []) if x in SECOES],
+            "equipe_no_topo": sec.get("equipe_no_topo", True) is not False,
+            "widget_agendamento": bool(sec.get("widget_agendamento", False)),
+            "procedimentos_ocultos": [str(x) for x in sec.get("procedimentos_ocultos", [])],
+        },
     }
 ESTATICO = Path(__file__).parent / "estatico"
 SCHEMA = {"odontologia": "Dentist", "medicina": "MedicalClinic", "fisioterapia": "MedicalClinic",
@@ -48,10 +52,9 @@ SCHEMA = {"odontologia": "Dentist", "medicina": "MedicalClinic", "fisioterapia":
 _env = Environment(loader=FileSystemLoader(Path(__file__).parent / "templates"),
                    autoescape=select_autoescape(["html"]), trim_blocks=True, lstrip_blocks=True)
 
-# A página não roda script nenhum: só estilos próprios e imagens do próprio servidor.
-# Só o script do carrossel, servido pelo próprio servidor (script-src 'self'); nada de script embutido na página.
-CSP = ("default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; font-src 'self'; script-src 'self'; base-uri 'none'; "
-       "form-action 'none'; frame-ancestors 'self'")
+# Scripts próprios do servidor (carrossel e widget de agendamento) e chamadas à própria origem (connect-src 'self').
+CSP = ("default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; font-src 'self'; script-src 'self'; "
+       "connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'")
 
 
 # ---------------------------------------------------------------------------
@@ -315,10 +318,12 @@ def cor_do_layout(conn, clinic_id: UUID, layout: str) -> str | None:
     return cor if cor and aparencia.COR_RE.match(cor) and aparencia.contraste_com_branco(cor) >= aparencia.CONTRASTE_MINIMO else None
 
 
-def desenhar(conn, clinic_id: UUID, layout: str, previa: bool = False, cor: str | None = None) -> str:
-    """`cor`: só a prévia passa uma cor ainda não salva; o site publicado usa a cor salva do layout."""
+def desenhar(conn, clinic_id: UUID, layout: str, previa: bool = False, cor: str | None = None,
+             widget: bool | None = None) -> str:
+    """`cor` e `widget`: só a prévia passa valores ainda não salvos; o site publicado usa o que está salvo."""
     layout = layout if layout in LAYOUTS else "classico"
     d = dados(conn, clinic_id, cor or cor_do_layout(conn, clinic_id, layout))
+    d["clinic_id"] = str(clinic_id)
     # Com mais de uma pessoa, quem tem foto aparece primeiro no carrossel
     d["carrossel"] = sorted(d["equipe"], key=lambda p: p["foto_url"] is None) if d["secoes"]["equipe_no_topo"] else []
     d["tem_foto_topo"] = any(p.get("foto_url") for p in d["carrossel"])
@@ -331,6 +336,8 @@ def desenhar(conn, clinic_id: UUID, layout: str, previa: bool = False, cor: str 
     d["ordem"] = [x for x in d["secoes"]["ordem"] if x not in d["secoes"]["ocultas"] and tem[x]]
     rotulos_nav = {"sobre": "Sobre", "procedimentos": "Procedimentos", "galeria": "Espaço", "visita": "Localização"}
     d["nav"] = [{"id": f"sec-{x}", "rotulo": rotulos_nav[x]} for x in d["ordem"]]
+    d["widget_ativo"] = d["secoes"]["widget_agendamento"] if widget is None else bool(widget)
+    d["widget_base"] = f"/api/clinics/{clinic_id}/site/previa-widget" if previa else f"/site/{d['slug']}/widget"
     return _env.get_template(f"{layout}.html").render(s=d, json_ld=_json_ld(d), previa=previa)
 
 

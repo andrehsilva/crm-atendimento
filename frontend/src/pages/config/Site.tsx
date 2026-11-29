@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ExternalLink, Globe, Monitor, Smartphone } from 'lucide-react'
+import { ExternalLink, Globe, MessageSquare, Monitor, Smartphone } from 'lucide-react'
 import { useAviso } from '../../components/Aviso'
 import { Botao, Secao, Selo } from '../../components/ui'
 import { api, type ProfissionalCfg } from '../../lib/api'
@@ -13,6 +13,7 @@ type EstadoSite = {
   template: string
   publicado: boolean
   url: string
+  widget_agendamento: boolean
   pode_publicar: boolean
   cores: Record<string, string | null>
   cor_clinica: string
@@ -50,6 +51,16 @@ export function Site({ podeEditar }: { podeEditar: boolean }) {
     onSuccess: (e) => { qc.setQueryData(chave, e); setCores(e.cores); aviso.ok('Cor salva.') },
     onError: aviso.erro,
   })
+  const alternarWidget = useMutation({
+    mutationFn: (ativo: boolean) => api.put<EstadoSite>(`${base}/widget`, { ativo }),
+    onSuccess: (e) => {
+      qc.setQueryData(chave, e)
+      qc.invalidateQueries({ queryKey: ['config', 'site-conteudo', clinica.id] })
+      setVersaoPrevia((v) => v + 1)
+      aviso.ok(e.widget_agendamento ? 'Widget de agendamento ativado no site.' : 'Widget de agendamento desativado.')
+    },
+    onError: aviso.erro,
+  })
 
   if (!q.data) return <p className="text-sm text-muted">Carregando…</p>
   const e = q.data
@@ -58,7 +69,7 @@ export function Site({ podeEditar }: { podeEditar: boolean }) {
   const corMudou = (corAtual ?? null) !== (e.cores[layout] ?? null)
   const corOk = !corAtual || legivel(corAtual)
   const nomeLayout = e.layouts.find((l) => l.id === layout)?.nome ?? ''
-  const previa = `/api${base}/previa?layout=${layout}${corAtual && corOk ? `&cor=${encodeURIComponent(corAtual)}` : ''}`
+  const previa = `/api${base}/previa?layout=${layout}&widget=${e.widget_agendamento ? '1' : '0'}${corAtual && corOk ? `&cor=${encodeURIComponent(corAtual)}` : ''}`
 
   return (
     <div className="grid gap-6">
@@ -87,6 +98,30 @@ export function Site({ podeEditar }: { podeEditar: boolean }) {
           )}
         </div>
         {!e.pode_publicar && <p className="mt-2 text-xs text-muted">Para publicar, conclua antes os Primeiros passos.</p>}
+      </Secao>
+
+      <Secao
+        titulo="Widget de agendamento no site"
+        icone={<MessageSquare className="size-5" />}
+        acao={e.widget_agendamento ? <Selo cor="verde">ativo</Selo> : <Selo cor="cinza">desativado</Selo>}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <p className="max-w-3xl text-sm text-muted">
+            Quando ativado, o site mostra o botão flutuante <strong>"Agendar pelo site"</strong> (além dos botões do WhatsApp).
+            Ao abrir o módulo de conversa, o visitante precisa informar obrigatoriamente <strong>nome completo e WhatsApp</strong>
+            para falar com a assistente e marcar o horário direto pela página.
+          </p>
+          <label className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border border-line bg-surface-muted/60 px-3.5 py-2 text-sm font-medium">
+            <input
+              type="checkbox"
+              disabled={!podeEditar || alternarWidget.isPending}
+              checked={Boolean(e.widget_agendamento)}
+              onChange={(ev) => alternarWidget.mutate(ev.target.checked)}
+              className="size-4 accent-[var(--primary)]"
+            />
+            {e.widget_agendamento ? 'Mostrar widget no site' : 'Ativar widget no site'}
+          </label>
+        </div>
       </Secao>
 
       <Secao titulo="Layout">

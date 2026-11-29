@@ -7,107 +7,164 @@
 {% endblock %}
 
 {% block estilo %}
-  /* Moderno — arquitetônico, preciso e dinâmico: gradiente na cor da clínica, grade estruturada e procedimentos interativos. */
-  :root { --papel: #ffffff; --linha: #e5e7eb; --raio-botao: 999px; }
-  body { font-family: "Bricolage", system-ui, -apple-system, "Segoe UI", sans-serif; font-optical-sizing: auto; }
+  /* Moderno — estúdio arquitetônico limpo (Bento Grid): fundo claro preciso, retrato em cartão sem recorte/quinas e destaques na cor da marca. */
+  :root {
+    --papel: #ffffff;
+    --superficie-2: #f8fafc;
+    --tinta: #0f172a;
+    --tinta-2: #475569;
+    --tinta-3: #94a3b8;
+    --linha: #e2e8f0;
+    --raio-botao: 14px;
+  }
+  body { font-family: "Bricolage", system-ui, -apple-system, "Segoe UI", sans-serif; font-optical-sizing: auto; background: var(--papel); color: var(--tinta); }
 
-  .barra { position: sticky; top: 0; z-index: 35; background: var(--cor-profunda); color: #fff; border-bottom: 1px solid rgb(255 255 255 / .12); }
+  /* Barra fixa limpa estilo glass */
+  .barra { position: sticky; top: 0; z-index: 35; background: rgb(255 255 255 / .88); backdrop-filter: blur(16px);
+           -webkit-backdrop-filter: blur(16px); border-bottom: 1px solid var(--linha); }
   .barra .envelope { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 13px 0; }
-  .barra .nome { display: inline-flex; align-items: center; gap: 12px; font-weight: 700; font-size: var(--t1); color: #fff; text-decoration: none; }
-  .barra .menu { display: none; gap: 24px; font-size: .9375rem; font-weight: 600; }
-  .barra .menu a { color: rgb(255 255 255 / .82); text-decoration: none; }
-  .barra .menu a:hover { color: #fff; }
-  .barra .zap { color: #fff; font-weight: 700; font-size: 1rem; text-decoration: none; display: inline-flex; gap: .45em; align-items: center;
-                padding: 7px 14px; border-radius: 999px; background: rgb(255 255 255 / .14); }
-  .barra .zap:hover { background: rgb(255 255 255 / .22); }
-  .barra .zap svg { width: 1.15em; height: 1.15em; }
+  .barra .nome { display: inline-flex; align-items: center; gap: 11px; font-weight: 700; font-size: 1.125rem;
+                 color: var(--tinta); text-decoration: none; letter-spacing: -.02em; }
+  .barra .menu { display: none; align-items: center; gap: 6px; font-size: .9375rem; font-weight: 600; }
+  .barra .menu a { color: var(--tinta-2); text-decoration: none; padding: 7px 13px; border-radius: 10px; transition: background .15s, color .15s; }
+  .barra .menu a:hover { background: var(--superficie-2); color: var(--tinta); }
+  .barra .zap { background: var(--cor); color: #fff; font-weight: 700; font-size: .9375rem; text-decoration: none;
+                display: inline-flex; gap: .45em; align-items: center; padding: 9px 16px; border-radius: 12px;
+                transition: filter .15s, transform .15s; }
+  .barra .zap:hover { filter: brightness(.94); transform: translateY(-1px); }
+  .barra .zap svg { width: 1.1em; height: 1.1em; }
   @media (min-width: 860px) { .barra .menu { display: flex; } }
-  @media (max-width: 640px) { .barra .zap { display: none; } }
+  @media (max-width: 640px) { .barra .zap span { display: none; } .barra .zap { padding: 9px 12px; } }
 
-  .heroi { background: linear-gradient(135deg, var(--cor) 0%, var(--cor-profunda) 100%); color: #fff;
-           padding: clamp(44px, 7vw, 84px) 0 clamp(48px, 7vw, 84px); }
-  .heroi .envelope { display: grid; gap: 40px; align-items: center; }
-  @media (min-width: 900px) { .heroi .envelope { grid-template-columns: 1.25fr .75fr; } }
-  .heroi .selo-topo { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px;
-                      background: rgb(255 255 255 / .15); font-size: .9375rem; font-weight: 700; }
-  .heroi h1 { margin-top: 18px; font-size: clamp(2.4rem, 6vw, 4.4rem); font-weight: 800; letter-spacing: -.04em; line-height: 1.0; }
-  .heroi .apres { margin-top: 20px; font-size: clamp(1.125rem, 1.8vw, 1.375rem); line-height: 1.5; max-width: 38ch; opacity: .94; }
-  .heroi-acoes { margin-top: 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
-  .heroi .botao { background: #fff; color: var(--cor-escura); box-shadow: 0 14px 32px rgb(0 0 0 / .22); }
-  .heroi-hoje { font-size: .95rem; font-weight: 600; opacity: .92; }
+  /* Hero arquitetônico claro com malha sutil e brilho suave da cor da clínica */
+  .heroi { position: relative; overflow: hidden; padding: clamp(40px, 6vw, 76px) 0 clamp(52px, 7vw, 88px);
+           border-bottom: 1px solid var(--linha);
+           background:
+             radial-gradient(640px circle at 88% 18%, var(--cor-suave) 0%, transparent 68%),
+             radial-gradient(520px circle at 8% 92%, var(--cor-suave) 0%, transparent 62%),
+             linear-gradient(180deg, #ffffff 0%, #f8fafc 100%); }
+  .heroi .envelope { display: grid; gap: clamp(32px, 5vw, 64px); align-items: center; }
+  @media (min-width: 920px) { .heroi .envelope { grid-template-columns: 1.12fr .88fr; } }
 
-  .cartao-foto { position: relative; width: min(390px, 100%); justify-self: center; }
-  .cartao-foto .foto { width: 100%; aspect-ratio: 4 / 4.7; object-fit: cover; object-position: center 16%; border-radius: 26px;
-                       box-shadow: 0 24px 60px rgb(0 0 0 / .28); border: 2px solid rgb(255 255 255 / .22); }
-  .cartao-foto .foto.monograma { display: grid; place-items: center; background: var(--cor-suave); }
-  .monograma span { font-size: 5rem; font-weight: 800; color: var(--cor-escura); letter-spacing: -.04em; }
-  .etiqueta { position: absolute; left: 14px; right: 14px; bottom: 14px; background: rgb(255 255 255 / .96); color: var(--tinta);
-              border-radius: 18px; padding: 13px 16px; line-height: 1.3; box-shadow: 0 8px 24px rgb(0 0 0 / .14); }
-  .etiqueta strong { display: block; font-size: var(--t1); font-weight: 700; }
-  .etiqueta span { display: block; color: var(--cor-escura); font-weight: 600; font-size: var(--t-1); margin-top: 2px; }
-  .etiqueta em { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-                 margin-top: 6px; font-style: normal; font-size: var(--t-1); color: var(--tinta-2); }
-  .cartao { position: relative; margin: 0; }
-  .cartao-foto .controles { position: absolute; top: 12px; right: 12px; margin: 0; gap: 6px; padding: 4px 8px;
-                            background: rgb(255 255 255 / .94); color: var(--tinta); border-radius: 999px; }
-  .cartao-foto .seta { width: 32px; height: 32px; border-width: 0; }
-  .cartao-foto .pausa { margin-left: 2px; padding: 0 6px; }
+  .selo-topo { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px;
+               background: var(--cor-suave); border: 1px solid var(--cor-borda); color: var(--cor-escura);
+               font-size: .875rem; font-weight: 700; letter-spacing: -.01em; }
+  .selo-ponto { width: 7px; height: 7px; border-radius: 50%; background: var(--cor); }
+  .heroi h1 { margin-top: 18px; font-size: clamp(2.35rem, 5vw, 3.9rem); font-weight: 800; letter-spacing: -.04em;
+              line-height: 1.03; color: var(--tinta); }
+  .heroi .apres { margin-top: 18px; font-size: clamp(1.0625rem, 1.45vw, 1.22rem); line-height: 1.6;
+                  color: var(--tinta-2); max-width: 44ch; }
+  .heroi-acoes { margin-top: 28px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .botao-sec { display: inline-flex; align-items: center; gap: 6px; padding: .92em 1.35em; border-radius: var(--raio-botao);
+               background: #fff; border: 1.5px solid var(--linha); color: var(--tinta); font-weight: 700; font-size: 1.02rem;
+               text-decoration: none; transition: border-color .18s, background .18s; }
+  .botao-sec:hover { background: var(--superficie-2); border-color: #cbd5e1; }
+  .botao-sec svg { width: 16px; height: 16px; color: var(--cor-escura); }
 
+  /* Faixa Bento de destaque rápido no Hero */
+  .bento-info { margin-top: 32px; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); max-width: 540px; }
+  .bento-mini { background: #fff; border: 1px solid var(--linha); border-radius: 16px; padding: 13px 16px;
+                box-shadow: 0 4px 14px rgb(15 23 42 / .03); }
+  .bento-mini small { display: block; font-size: .78rem; font-weight: 700; color: var(--cor-escura); margin-bottom: 2px; }
+  .bento-mini strong { display: block; font-size: .92rem; font-weight: 700; color: var(--tinta); font-variant-numeric: tabular-nums; }
+
+  /* Cartão de retrato Bento — sombra e borda ficam FORA do carrossel para NUNCA criar quinas */
+  .vitrine-foto { width: min(420px, 100%); justify-self: center; background: #fff; border: 1px solid var(--linha);
+                  border-radius: 28px; padding: 12px; box-shadow: 0 24px 56px -20px rgb(15 23 42 / .13); }
+  .cartao { margin: 0; display: flex; flex-direction: column; gap: 12px; }
+  .quadro-foto { position: relative; border-radius: 20px; overflow: hidden; background: var(--superficie-2);
+                 isolation: isolate; aspect-ratio: 4 / 4.3; }
+  .quadro-foto .foto { width: 100%; height: 100%; object-fit: cover; object-position: center 14%; border-radius: 0; display: block; }
+  .quadro-foto .foto.monograma { display: grid; place-items: center; background: linear-gradient(135deg, var(--cor-suave), var(--cor-media)); }
+  .monograma span { font-size: 4.5rem; font-weight: 800; color: var(--cor-escura); letter-spacing: -.04em; }
+
+  /* Rodapé limpo abaixo da foto: não tampa a imagem nem as mãos do profissional */
+  .rodape-foto { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 8px 4px; }
+  .rodape-foto strong { display: block; font-size: 1.125rem; font-weight: 700; color: var(--tinta); line-height: 1.2; }
+  .rodape-foto span { display: block; color: var(--cor-escura); font-weight: 600; font-size: .875rem; margin-top: 2px; }
+  .rodape-foto .zap-mini { width: 40px; height: 40px; border-radius: 12px; background: var(--cor-suave); color: var(--cor-escura);
+                           display: grid; place-items: center; flex: none; text-decoration: none; transition: background .15s, color .15s; }
+  .rodape-foto .zap-mini:hover { background: var(--cor); color: #fff; }
+  .rodape-foto .zap-mini svg { width: 19px; height: 19px; }
+  .vitrine-foto .controles { justify-content: center; padding: 6px 6px 4px; margin-top: 6px; border-top: 1px solid var(--linha); color: var(--tinta); }
+  .vitrine-foto .seta { width: 34px; height: 34px; border-color: var(--linha); }
+
+  /* Vitrine quando a clínica ainda não tem foto de profissional */
+  .vitrine-sem-foto { width: min(430px, 100%); justify-self: center; background: #fff; border: 1px solid var(--linha);
+                      border-radius: 26px; padding: 26px; box-shadow: 0 22px 50px -22px rgb(15 23 42 / .1); }
+  .vitrine-sem-foto h3 { font-size: 1.15rem; font-weight: 700; margin-bottom: 16px; }
+  .lista-equipe-compacta { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+  .lista-equipe-compacta li { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 16px; background: var(--superficie-2); }
+  .badge-ini { width: 44px; height: 44px; border-radius: 12px; background: var(--cor); color: #fff; font-weight: 800;
+               display: grid; place-items: center; flex: none; }
+  .lista-equipe-compacta strong { display: block; font-size: 1rem; }
+  .lista-equipe-compacta span { display: block; font-size: .85rem; color: var(--tinta-2); }
+
+  /* Seções */
   .secao { padding: clamp(56px, 7.5vw, 96px) 0; border-bottom: 1px solid var(--linha); }
-  .secao h2 { font-size: clamp(2rem, 4.4vw, 3.25rem); font-weight: 800; letter-spacing: -.035em; margin-bottom: 32px; }
+  .secao-alternada { background: var(--superficie-2); }
+  .cab-moderno { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 32px; }
+  .tag-secao { display: inline-block; font-size: .82rem; font-weight: 700; color: var(--cor-escura); background: var(--cor-suave);
+               padding: 4px 11px; border-radius: 8px; margin-bottom: 10px; }
+  .secao h2 { font-size: clamp(1.9rem, 3.8vw, 2.75rem); font-weight: 800; letter-spacing: -.035em; line-height: 1.08; }
 
   /* Sobre estruturado */
   .sobre-corpo { display: grid; gap: 22px; }
-  .sobre-destaque { font-size: clamp(1.3rem, 2.5vw, 1.85rem); line-height: 1.4; font-weight: 600; letter-spacing: -.02em; max-width: 48ch; }
-  .sobre-paragrafo { font-size: var(--t1); color: var(--tinta-2); max-width: 62ch; }
-  .sobre-subtitulo { font-size: var(--t2); font-weight: 700; margin-top: 6px; }
+  .sobre-destaque { font-size: clamp(1.22rem, 2.1vw, 1.6rem); line-height: 1.5; font-weight: 600; letter-spacing: -.015em; max-width: 54ch; }
+  .sobre-paragrafo { font-size: 1.05rem; color: var(--tinta-2); max-width: 62ch; }
+  .sobre-subtitulo { font-size: 1.15rem; font-weight: 700; margin-top: 6px; }
   .sobre-topicos { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 14px; }
   @media (min-width: 720px) { .sobre-topicos { grid-template-columns: repeat(2, 1fr); } }
-  .sobre-topicos li { background: #f8f9fb; border: 1.5px solid var(--linha); border-radius: 18px; padding: 18px 22px; display: grid; gap: 4px; }
-  .sobre-topicos strong { font-weight: 700; font-size: 1.05rem; color: var(--tinta); }
-  .sobre-topicos span { font-size: .95rem; color: var(--tinta-2); line-height: 1.5; }
+  .sobre-topicos li { background: var(--superficie-2); border: 1px solid var(--linha); border-left: 4px solid var(--cor);
+                      border-radius: 16px; padding: 18px 20px; display: grid; gap: 4px; }
+  .sobre-topicos strong { font-weight: 700; font-size: 1.02rem; color: var(--tinta); }
+  .sobre-topicos span { font-size: .94rem; color: var(--tinta-2); line-height: 1.55; }
 
-  /* Procedimentos */
-  .quadro { list-style: none; margin: 0; padding: 0; border-top: 2px solid var(--tinta); }
-  .quadro li { display: grid; gap: 8px 28px; padding: 22px 8px; border-bottom: 1px solid var(--linha); transition: background .18s ease; }
-  .quadro li:hover { background: #f8f9fb; }
-  @media (min-width: 780px) { .quadro li { grid-template-columns: 1.15fr 1.4fr auto auto; align-items: center; } }
-  .quadro h3 { font-size: 1.35rem; font-weight: 700; letter-spacing: -.02em; }
-  .quadro p { color: var(--tinta-2); font-size: .98rem; }
+  /* Procedimentos em Bento Cards */
+  .quadro { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+  @media (min-width: 780px) { .quadro { grid-template-columns: repeat(2, 1fr); } }
+  .quadro li { background: #fff; border: 1px solid var(--linha); border-radius: 20px; padding: 22px 24px;
+               display: flex; flex-direction: column; justify-content: space-between; gap: 16px;
+               transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease; }
+  .quadro li:hover { border-color: var(--cor); box-shadow: 0 14px 32px -18px rgb(15 23 42 / .14); transform: translateY(-2px); }
+  @media (prefers-reduced-motion: reduce) { .quadro li { transition: none; } .quadro li:hover { transform: none; } }
+  .quadro-topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .quadro h3 { font-size: 1.22rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.25; }
+  .quadro p { margin-top: 6px; color: var(--tinta-2); font-size: .95rem; line-height: 1.5; }
   .quadro .valor { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--cor-escura);
-                   background: var(--cor-suave); padding: 5px 12px; border-radius: 999px; font-size: .875rem; justify-self: start; }
-  .quadro .agendar-item { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; font-size: .9375rem;
-                          color: var(--tinta); text-decoration: none; white-space: nowrap; }
-  .quadro .agendar-item:hover { color: var(--cor-escura); }
-  .quadro .agendar-item svg { width: 16px; height: 16px; }
+                   background: var(--cor-suave); padding: 4px 11px; border-radius: 999px; font-size: .82rem; flex: none; }
+  .quadro .agendar-item { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; font-size: .9rem;
+                          color: var(--cor-escura); text-decoration: none; align-self: flex-start; }
+  .quadro .agendar-item:hover { text-decoration: underline; }
+  .quadro .agendar-item svg { width: 15px; height: 15px; }
 
   /* Equipe completa */
-  .time { list-style: none; margin: 0; padding: 0; display: grid; gap: 24px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
-  .time li { background: #f8f9fb; border: 1.5px solid var(--linha); border-radius: 22px; padding: 18px; }
-  .time .foto { width: 100%; aspect-ratio: 1; object-fit: cover; object-position: center 16%; border-radius: 16px; }
+  .time { list-style: none; margin: 0; padding: 0; display: grid; gap: 20px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+  .time li { background: #fff; border: 1px solid var(--linha); border-radius: 22px; padding: 16px; }
+  .time .foto { width: 100%; aspect-ratio: 4 / 4.2; object-fit: cover; object-position: center 15%; border-radius: 16px; }
   .time .foto.monograma { display: grid; place-items: center; background: var(--cor-suave); }
-  .time .foto.monograma span { font-size: 3.2rem; }
-  .time h3 { margin-top: 14px; font-size: 1.2rem; font-weight: 700; }
-  .time .esp { display: block; color: var(--cor-escura); font-weight: 600; font-size: .92rem; margin-top: 2px; }
+  .time .foto.monograma span { font-size: 3rem; }
+  .time h3 { margin-top: 14px; font-size: 1.15rem; font-weight: 700; }
+  .time .esp { display: block; color: var(--cor-escura); font-weight: 600; font-size: .9rem; margin-top: 2px; }
   .time .bio { margin-top: 6px; color: var(--tinta-2); font-size: .92rem; line-height: 1.5; }
 
   /* Galeria */
   .faixa-fotos { list-style: none; margin: 0; padding: 0 max(20px, (100% - 1160px) / 2) 10px; display: flex; gap: 16px;
                  overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: thin; }
-  .faixa-fotos li { flex: 0 0 auto; width: min(330px, 80vw); scroll-snap-align: start; }
-  .faixa-fotos figure { margin: 0; }
-  .faixa-fotos img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 22px; border: 1px solid var(--linha); }
-  .faixa-fotos figcaption { margin-top: 10px; font-weight: 600; font-size: .95rem; color: var(--tinta-2); }
+  .faixa-fotos li { flex: 0 0 auto; width: min(340px, 80vw); scroll-snap-align: start; }
+  .faixa-fotos figure { margin: 0; background: #fff; border: 1px solid var(--linha); border-radius: 22px; padding: 10px; }
+  .faixa-fotos img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; }
+  .faixa-fotos figcaption { padding: 10px 6px 4px; font-weight: 600; font-size: .92rem; color: var(--tinta-2); }
 
   /* Grade semanal responsiva */
   .semana { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; list-style: none; padding: 0; margin: 0; }
-  .semana li { border: 1.5px solid var(--linha); border-radius: 18px; padding: 16px 12px; min-height: 112px;
+  .semana li { border: 1px solid var(--linha); border-radius: 18px; padding: 16px 12px; min-height: 110px;
                font-variant-numeric: tabular-nums; background: #fff; }
-  .semana .d { font-weight: 800; font-size: 1.05rem; }
-  .semana .h { margin-top: 8px; font-size: var(--t-1); color: var(--tinta-2); line-height: 1.45; }
+  .semana .d { font-weight: 800; font-size: 1rem; color: var(--tinta); }
+  .semana .h { margin-top: 8px; font-size: .85rem; color: var(--tinta-2); line-height: 1.45; }
   .semana .fechado { color: var(--tinta-3); }
-  .semana li.hoje { border-color: var(--cor); background: var(--cor-suave); }
-  .semana li.hoje .d::after { content: " · hoje"; color: var(--cor-escura); font-weight: 700; font-size: .8rem; }
+  .semana li.hoje { border: 2px solid var(--cor); background: var(--cor-suave); }
+  .semana li.hoje .d::after { content: " · hoje"; color: var(--cor-escura); font-weight: 700; font-size: .78rem; }
   @media (max-width: 960px) and (min-width: 641px) { .semana { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   @media (max-width: 640px) {
     .semana { grid-template-columns: 1fr; gap: 8px; }
@@ -115,30 +172,46 @@
     .semana .h { margin: 0; text-align: right; }
   }
 
-  .onde { background: #f6f7f9; border-bottom: 0; }
-  .onde .envelope { display: grid; gap: 32px; align-items: start; }
-  @media (min-width: 820px) { .onde .envelope { grid-template-columns: .9fr 1.1fr; } }
-  .end-texto { font-size: 1.35rem; font-weight: 700; line-height: 1.35; letter-spacing: -.015em; }
-  .end-orientacao { margin-top: 12px; padding: 12px 16px; border-radius: 14px; background: #fff; border: 1px solid var(--linha);
-                    font-size: var(--t-1); color: var(--tinta-2); }
-  .end-acoes { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 12px; }
-  .link-mapa, .link-fone { display: inline-flex; align-items: center; gap: 7px; padding: 10px 16px; border-radius: 999px;
-                           background: #fff; border: 1.5px solid var(--linha); font-weight: 700; font-size: .9375rem;
+  /* Onde estamos */
+  .onde { background: var(--superficie-2); border-bottom: 0; }
+  .cartao-onde { background: #fff; border: 1px solid var(--linha); border-radius: 24px; padding: clamp(24px, 4vw, 40px);
+                 display: grid; gap: 28px; align-items: center; }
+  @media (min-width: 820px) { .cartao-onde { grid-template-columns: .9fr 1.1fr; } }
+  .end-texto { font-size: 1.25rem; font-weight: 700; line-height: 1.4; letter-spacing: -.015em; }
+  .end-orientacao { margin-top: 12px; padding: 12px 16px; border-radius: 14px; background: var(--superficie-2);
+                    border: 1px solid var(--linha); font-size: var(--t-1); color: var(--tinta-2); }
+  .end-acoes { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 10px; }
+  .link-mapa, .link-fone { display: inline-flex; align-items: center; gap: 7px; padding: 10px 16px; border-radius: 12px;
+                           background: var(--superficie-2); border: 1px solid var(--linha); font-weight: 700; font-size: .92rem;
                            color: var(--tinta); text-decoration: none; }
-  .link-mapa:hover, .link-fone:hover { border-color: var(--cor); color: var(--cor-escura); }
+  .link-mapa:hover, .link-fone:hover { border-color: var(--cor); color: var(--cor-escura); background: #fff; }
   .link-mapa svg, .link-fone svg { width: 17px; height: 17px; color: var(--cor-escura); }
+  .rodape { border-top: 1px solid var(--linha); }
 {% endblock %}
+
+{% macro slide_profissional(p, s) -%}
+<figure class="cartao">
+  <div class="quadro-foto">{{ retrato(p, 'foto') }}</div>
+  <figcaption class="rodape-foto">
+    <div>
+      <strong>{{ p.nome }}</strong>
+      <span>{{ p.especialidade or s.segmento }}</span>
+    </div>
+    <a class="zap-mini" href="{{ s.whatsapp_url }}" target="_blank" rel="noopener" aria-label="Agendar com {{ p.nome }}">{{ icone_zap() }}</a>
+  </figcaption>
+</figure>
+{%- endmacro %}
 
 {% block corpo %}
 <header class="barra">
   <div class="envelope">
-    <a class="nome" href="#topo">{{ marca(s, 34) }}<span>{{ s.nome }}</span></a>
+    <a class="nome" href="#topo">{{ marca(s, 36) }}<span>{{ s.nome }}</span></a>
     {% if s.nav %}
     <nav class="menu" aria-label="Seções do site">
       {% for item in s.nav %}<a href="#{{ item.id }}">{{ item.rotulo }}</a>{% endfor %}
     </nav>
     {% endif %}
-    <a class="zap" href="{{ s.whatsapp_url }}" target="_blank" rel="noopener">{{ icone_zap() }}{{ s.telefone }}</a>
+    <a class="zap" href="{{ s.whatsapp_url }}" target="_blank" rel="noopener">{{ icone_zap() }}<span>{{ s.telefone }}</span></a>
   </div>
 </header>
 
@@ -146,24 +219,53 @@
   <section class="heroi" id="topo" aria-labelledby="t-nome">
     <div class="envelope">
       <div class="texto">
-        <span class="selo-topo">{{ s.segmento }}{% if s.cidade %} · {{ s.cidade }}{% endif %}</span>
+        <span class="selo-topo"><span class="selo-ponto" aria-hidden="true"></span>{{ s.segmento }}{% if s.cidade %} · {{ s.cidade }}{% endif %}</span>
         <h1 id="t-nome">{{ s.titulo }}</h1>
         <p class="apres">{{ s.frase_propria or s.frase }}</p>
         <div class="heroi-acoes">
           {{ botao_zap(s, 'Falar no WhatsApp') }}
-          {% set hoje = s.horarios[s.hoje] %}
-          <span class="heroi-hoje">{{ ('Hoje: ' ~ hoje.faixas) if hoje.faixas else 'Agende seu horário online' }}</span>
+          {% if 'procedimentos' in s.ordem %}
+          <a class="botao-sec" href="#sec-procedimentos">Procedimentos {{ icone_seta() }}</a>
+          {% endif %}
+        </div>
+        {% set hoje = s.horarios[s.hoje] %}
+        <div class="bento-info">
+          <div class="bento-mini">
+            <small>Horário de hoje ({{ hoje.dia }})</small>
+            <strong>{{ hoje.faixas or 'Consulte os dias abertos' }}</strong>
+          </div>
+          <div class="bento-mini">
+            <small>Atendimento online</small>
+            <strong>Agende com {{ s.assistente }} no WhatsApp</strong>
+          </div>
         </div>
       </div>
-      {% if s.carrossel %}
-      <div class="cartao-foto">
-        {% call(p) carrossel(s.carrossel, 'Equipe') %}
-        <figure class="cartao">{{ retrato(p, 'foto') }}
-          <figcaption class="etiqueta"><strong>{{ p.nome }}</strong>{% if p.especialidade %}<span>{{ p.especialidade }}</span>{% endif %}
-            {% if p.bio %}<em>{{ p.bio }}</em>{% endif %}</figcaption>
-        </figure>
-        {% endcall %}
+
+      {% if s.carrossel and s.tem_foto_topo %}
+      <div class="vitrine-foto">
+        {% if s.carrossel|length > 1 %}
+          {% call(p) carrossel(s.carrossel, 'Equipe') %}
+            {{ slide_profissional(p, s) }}
+          {% endcall %}
+        {% else %}
+          {{ slide_profissional(s.carrossel[0], s) }}
+        {% endif %}
       </div>
+      {% elif s.equipe %}
+      <aside class="vitrine-sem-foto" aria-label="Equipe da clínica">
+        <h3>Profissionais da clínica</h3>
+        <ul class="lista-equipe-compacta">
+          {% for p in s.equipe[:3] %}
+          <li>
+            <div class="badge-ini" aria-hidden="true">{{ p.iniciais }}</div>
+            <div>
+              <strong>{{ p.nome }}</strong>
+              <span>{{ p.especialidade or s.segmento }}</span>
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+      </aside>
       {% endif %}
     </div>
   </section>
@@ -171,7 +273,12 @@
   {% if s.equipe and (not s.secoes.equipe_no_topo or s.equipe|length > 1) %}
   <section class="secao" id="sec-equipe" aria-labelledby="t-equipe">
     <div class="envelope">
-      <h2 id="t-equipe">Nossa equipe</h2>
+      <div class="cab-moderno">
+        <div>
+          <span class="tag-secao">Profissionais</span>
+          <h2 id="t-equipe">Nossa equipe</h2>
+        </div>
+      </div>
       <ul class="time">
         {% for p in s.equipe %}
         <li>
@@ -190,21 +297,35 @@
   {% if sec == 'sobre' %}
   <section class="secao" id="sec-sobre" aria-labelledby="t-sobre">
     <div class="envelope">
-      <h2 id="t-sobre">Sobre a clínica</h2>
+      <div class="cab-moderno">
+        <div>
+          <span class="tag-secao">Quem somos</span>
+          <h2 id="t-sobre">Sobre a clínica</h2>
+        </div>
+      </div>
       <div class="sobre-corpo">{{ conteudo_sobre(s) }}</div>
     </div>
   </section>
   {% elif sec == 'procedimentos' %}
-  <section class="secao" id="sec-procedimentos" aria-labelledby="t-proc">
+  <section class="secao secao-alternada" id="sec-procedimentos" aria-labelledby="t-proc">
     <div class="envelope">
-      <h2 id="t-proc">O que fazemos</h2>
+      <div class="cab-moderno">
+        <div>
+          <span class="tag-secao">Especialidades</span>
+          <h2 id="t-proc">O que fazemos</h2>
+        </div>
+      </div>
       <ul class="quadro">
         {% for p in s.procedimentos %}
         <li>
-          <h3>{{ p.nome }}</h3>
-          <p>{{ p.descricao or '' }}</p>
-          <span class="valor">{{ p.preco or p.duracao }}</span>
-          <a class="agendar-item" href="{{ p.whatsapp_url }}" target="_blank" rel="noopener">Agendar {{ icone_seta() }}</a>
+          <div>
+            <div class="quadro-topo">
+              <h3>{{ p.nome }}</h3>
+              <span class="valor">{{ p.preco or p.duracao }}</span>
+            </div>
+            {% if p.descricao %}<p>{{ p.descricao }}</p>{% endif %}
+          </div>
+          <a class="agendar-item" href="{{ p.whatsapp_url }}" target="_blank" rel="noopener">Agendar pelo WhatsApp {{ icone_seta() }}</a>
         </li>
         {% endfor %}
       </ul>
@@ -212,7 +333,14 @@
   </section>
   {% elif sec == 'galeria' %}
   <section class="secao" id="sec-galeria" aria-labelledby="t-galeria">
-    <div class="envelope"><h2 id="t-galeria">Por dentro</h2></div>
+    <div class="envelope">
+      <div class="cab-moderno">
+        <div>
+          <span class="tag-secao">Estrutura</span>
+          <h2 id="t-galeria">Por dentro</h2>
+        </div>
+      </div>
+    </div>
     <ul class="faixa-fotos">
       {% for g in s.galeria %}
       <li><figure><img src="{{ g.url }}" alt="{{ g.legenda or ('Foto de ' ~ s.nome) }}" loading="lazy">{% if g.legenda %}<figcaption>{{ g.legenda }}</figcaption>{% endif %}</figure></li>
@@ -222,7 +350,12 @@
   {% elif sec == 'visita' %}
   <section class="secao" id="sec-visita" aria-labelledby="t-semana">
     <div class="envelope">
-      <h2 id="t-semana">Quando atendemos</h2>
+      <div class="cab-moderno">
+        <div>
+          <span class="tag-secao">Agenda semanal</span>
+          <h2 id="t-semana">Quando atendemos</h2>
+        </div>
+      </div>
       <ul class="semana">
         {% for h in s.horarios %}
         <li{% if loop.index0 == s.hoje %} class="hoje" aria-current="date"{% endif %}>
@@ -235,8 +368,13 @@
   </section>
   <section class="secao onde" aria-labelledby="t-onde">
     <div class="envelope">
-      <h2 id="t-onde" style="margin:0">Onde estamos</h2>
-      <div>{{ como_chegar(s) }}</div>
+      <div class="cartao-onde">
+        <div>
+          <span class="tag-secao">Localização e contato</span>
+          <h2 id="t-onde" style="margin:0">Onde estamos</h2>
+        </div>
+        <div>{{ como_chegar(s) }}</div>
+      </div>
     </div>
   </section>
   {% endif %}

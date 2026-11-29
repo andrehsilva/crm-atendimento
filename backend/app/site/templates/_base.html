@@ -87,16 +87,155 @@
     .ponto, .botao, .seta { transition: none; }
     .botao:hover { transform: none; }
   }
+  {% if s.widget_ativo %}
+  /* Widget de agendamento online no site (Issue #11) */
+  .wgt-raiz { position: fixed; right: 20px; bottom: 20px; z-index: 45; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wgt-gatilho { display: inline-flex; align-items: center; gap: 10px; background: var(--cor); color: #fff; border: 0; cursor: pointer;
+                 padding: 13px 20px; border-radius: 999px; font: 700 1rem/1.2 inherit; box-shadow: 0 14px 34px rgb(0 0 0 / .24);
+                 transition: transform .18s ease, filter .18s ease; }
+  .wgt-gatilho:hover { filter: brightness(.95); transform: translateY(-2px); }
+  .wgt-gatilho svg { width: 20px; height: 20px; flex: none; }
+  .wgt-ponto-online { width: 9px; height: 9px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 3px rgb(74 222 128 / .28); }
+  .wgt-janela { position: fixed; right: 20px; bottom: 84px; width: min(390px, calc(100vw - 24px)); height: min(570px, calc(100dvh - 108px));
+                background: #fff; color: #16181d; border-radius: 24px; border: 1px solid #e2e8f0;
+                box-shadow: 0 24px 64px -12px rgb(15 23 42 / .28); display: flex; flex-direction: column; overflow: hidden; }
+  .wgt-janela[hidden] { display: none !important; }
+  @media (max-width: 520px) {
+    .wgt-raiz { right: 14px; bottom: 14px; }
+    .wgt-janela { right: 12px; left: 12px; bottom: 76px; width: auto; height: min(560px, calc(100dvh - 92px)); border-radius: 22px; }
+  }
+  .wgt-topo { background: var(--cor); color: #fff; padding: 14px 16px; display: flex; align-items: center; gap: 11px; flex: none; }
+  .wgt-topo-info { flex: 1; min-width: 0; }
+  .wgt-topo-info strong { display: block; font-size: .98rem; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wgt-topo-info span { display: block; font-size: .78rem; opacity: .9; margin-top: 2px; }
+  .wgt-zap-link { color: #fff; font-size: .75rem; font-weight: 700; text-decoration: none; background: rgb(255 255 255 / .18);
+                  padding: 5px 10px; border-radius: 999px; white-space: nowrap; }
+  .wgt-zap-link:hover { background: rgb(255 255 255 / .28); }
+  .wgt-fechar { background: transparent; border: 0; color: #fff; cursor: pointer; width: 32px; height: 32px; border-radius: 50%;
+                display: grid; place-items: center; padding: 0; flex: none; }
+  .wgt-fechar:hover { background: rgb(255 255 255 / .16); }
+  .wgt-fechar svg { width: 18px; height: 18px; }
+
+  /* Passo 1: identificação obrigatória (nome + telefone) */
+  .wgt-identificacao { flex: 1; overflow-y: auto; padding: 22px 20px; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
+  .wgt-identificacao[hidden] { display: none !important; }
+  .wgt-boas-vindas { background: var(--cor-suave); border: 1px solid var(--cor-borda); border-radius: 16px; padding: 14px 15px;
+                     font-size: .9rem; line-height: 1.45; color: #1e293b; }
+  .wgt-campo { display: flex; flex-direction: column; gap: 5px; }
+  .wgt-campo label { font-size: .82rem; font-weight: 700; color: #334155; }
+  .wgt-campo input { width: 100%; border: 1.5px solid #cbd5e1; border-radius: 12px; padding: 11px 13px; font: 500 .95rem/1.3 inherit;
+                     color: #0f172a; background: #fff; outline: none; transition: border-color .15s; }
+  .wgt-campo input:focus { border-color: var(--cor); }
+  .wgt-erro { color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; padding: 8px 11px; font-size: .82rem; }
+  .wgt-erro[hidden] { display: none !important; }
+  .wgt-btn-entrar { width: 100%; border: 0; border-radius: 12px; padding: 12px 16px; background: var(--cor); color: #fff;
+                    font: 700 .96rem/1.2 inherit; cursor: pointer; margin-top: 4px; transition: filter .15s; }
+  .wgt-btn-entrar:hover { filter: brightness(.95); }
+  .wgt-btn-entrar:disabled { opacity: .65; cursor: wait; }
+  .wgt-aviso-priv { font-size: .75rem; color: #64748b; text-align: center; line-height: 1.4; }
+
+  /* Passo 2: módulo de conversa */
+  .wgt-conversa { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #f8fafc; }
+  .wgt-conversa[hidden] { display: none !important; }
+  .wgt-mensagens { flex: 1; overflow-y: auto; padding: 16px 14px; display: flex; flex-direction: column; gap: 10px; }
+  .wgt-bolha { max-width: 85%; padding: 10px 13px; border-radius: 16px; font-size: .92rem; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
+  .wgt-bolha-in { align-self: flex-end; background: var(--cor); color: #fff; border-bottom-right-radius: 4px; }
+  .wgt-bolha-out { align-self: flex-start; background: #fff; color: #0f172a; border: 1px solid #e2e8f0; border-bottom-left-radius: 4px;
+                   box-shadow: 0 2px 6px rgb(15 23 42 / .04); }
+  .wgt-autor { display: block; font-size: .72rem; font-weight: 700; color: var(--cor-escura); margin-bottom: 3px; }
+  .wgt-sugestoes { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px 10px; }
+  .wgt-sugestoes[hidden] { display: none !important; }
+  .wgt-chip { border: 1px solid var(--cor-borda); background: #fff; color: var(--cor-escura); border-radius: 999px;
+              padding: 6px 12px; font: 600 .8rem/1.2 inherit; cursor: pointer; transition: background .15s; }
+  .wgt-chip:hover { background: var(--cor-suave); }
+  .wgt-digitando { align-self: flex-start; margin: 0 14px 8px; padding: 8px 13px; border-radius: 14px; background: #fff;
+                   border: 1px solid #e2e8f0; font-size: .8rem; color: #64748b; font-style: italic; }
+  .wgt-digitando[hidden] { display: none !important; }
+  .wgt-rodape-chat { background: #fff; border-top: 1px solid #e2e8f0; padding: 10px 12px; display: flex; gap: 8px; align-items: center; flex: none; }
+  .wgt-rodape-chat input { flex: 1; min-width: 0; border: 1.5px solid #cbd5e1; border-radius: 999px; padding: 9px 14px;
+                           font: 400 .92rem/1.3 inherit; outline: none; color: #0f172a; background: #f8fafc; }
+  .wgt-rodape-chat input:focus { border-color: var(--cor); background: #fff; }
+  .wgt-btn-enviar { width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--cor); color: #fff;
+                    display: grid; place-items: center; cursor: pointer; flex: none; padding: 0; }
+  .wgt-btn-enviar:disabled { opacity: .5; cursor: not-allowed; }
+  .wgt-btn-enviar svg { width: 17px; height: 17px; }
+  .wgt-barra-ident { display: flex; justify-content: space-between; align-items: center; padding: 6px 14px; background: #f1f5f9;
+                     border-bottom: 1px solid #e2e8f0; font-size: .75rem; color: #475569; }
+  .wgt-trocar { background: none; border: 0; color: var(--cor-escura); font: 600 .75rem/1 inherit; cursor: pointer; text-decoration: underline; padding: 0; }
+  {% endif %}
   {% block estilo %}{% endblock %}
 </style>
 {% if s.carrossel and s.carrossel|length > 1 %}<script src="/site/_estatico/js/carrossel.js" defer></script>{% endif %}
+{% if s.widget_ativo %}<script src="/site/_estatico/js/widget.js" defer></script>{% endif %}
 </head>
 <body>
 <a class="pular" href="#conteudo-principal">Ir para o conteúdo</a>
 {% if previa %}<div class="faixa-previa">Prévia: só a equipe da clínica vê esta página.</div>{% endif %}
 {% block corpo %}{% endblock %}
-{% from "_partes.html" import botao_zap %}
+{% from "_partes.html" import botao_zap, marca %}
+{% if s.widget_ativo %}
+<div class="wgt-raiz" data-widget-agendamento data-endpoint="{{ s.widget_base }}" data-slug="{{ s.slug }}" data-assistente="{{ s.assistente }}">
+  <div class="wgt-janela" data-wgt-janela role="dialog" aria-label="Agendar horário online" hidden>
+    <div class="wgt-topo">
+      {{ marca(s, 34) }}
+      <div class="wgt-topo-info">
+        <strong>{{ s.assistente }} · {{ s.nome }}</strong>
+        <span>Agendamento online</span>
+      </div>
+      <a class="wgt-zap-link" href="{{ s.whatsapp_url }}" target="_blank" rel="noopener">WhatsApp</a>
+      <button type="button" class="wgt-fechar" data-wgt-fechar aria-label="Fechar chat">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <form class="wgt-identificacao" data-wgt-form novalidate>
+      <div class="wgt-boas-vindas">
+        Olá! Preencha seu <strong>nome</strong> e <strong>WhatsApp</strong> para conversar com {{ s.assistente }} e marcar seu horário agora mesmo.
+      </div>
+      <div class="wgt-campo">
+        <label for="wgt-nome">Seu nome completo *</label>
+        <input id="wgt-nome" name="nome" type="text" required maxlength="160" autocomplete="name" placeholder="Ex.: Maria Silva">
+      </div>
+      <div class="wgt-campo">
+        <label for="wgt-tel">Seu WhatsApp com DDD *</label>
+        <input id="wgt-tel" name="telefone" type="tel" required maxlength="22" autocomplete="tel" placeholder="(11) 99999-9999">
+      </div>
+      <div class="wgt-erro" data-wgt-erro role="alert" hidden></div>
+      <button type="submit" class="wgt-btn-entrar" data-wgt-entrar>Iniciar conversa e agendar</button>
+      <p class="wgt-aviso-priv">Usamos seu número apenas para identificar seu agendamento e enviar a confirmação.</p>
+    </form>
+
+    <div class="wgt-conversa" data-wgt-conversa hidden>
+      <div class="wgt-barra-ident">
+        <span data-wgt-resumo-paciente>Atendimento iniciado</span>
+        <button type="button" class="wgt-trocar" data-wgt-reiniciar>Trocar dados</button>
+      </div>
+      <div class="wgt-mensagens" data-wgt-mensagens aria-live="polite"></div>
+      <div class="wgt-digitando" data-wgt-digitando hidden>{{ s.assistente }} está respondendo…</div>
+      <div class="wgt-sugestoes" data-wgt-sugestoes>
+        <button type="button" class="wgt-chip" data-wgt-chip="Olá! Gostaria de ver horários disponíveis para agendar.">Ver horários disponíveis</button>
+        {% for p in s.procedimentos[:2] %}
+        <button type="button" class="wgt-chip" data-wgt-chip="Olá! Quero agendar {{ p.nome }}.">Agendar {{ p.nome }}</button>
+        {% endfor %}
+      </div>
+      <form class="wgt-rodape-chat" data-wgt-envio>
+        <input type="text" data-wgt-texto maxlength="1500" placeholder="Escreva sua mensagem…" aria-label="Mensagem">
+        <button type="submit" class="wgt-btn-enviar" data-wgt-btn-enviar aria-label="Enviar mensagem">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <button type="button" class="wgt-gatilho" data-wgt-abrir aria-expanded="false">
+    <span class="wgt-ponto-online" aria-hidden="true"></span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+    <span>Agendar pelo site</span>
+  </button>
+</div>
+{% else %}
 <div class="zap-flutuante">{{ botao_zap(s, 'Agendar') }}</div>
+{% endif %}
 <footer class="rodape">
   <div class="envelope">
     <span><strong>{{ s.nome }}</strong>{% if s.endereco %} &nbsp;·&nbsp; {{ s.endereco }}{% endif %}</span>

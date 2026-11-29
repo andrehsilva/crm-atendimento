@@ -91,23 +91,31 @@ def instrucoes(conn, clinica: dict, paciente: dict, agora: datetime) -> str:
     seg = hoje + timedelta(days=(7 - hoje.weekday()))
     semana_que_vem = f"segunda {seg:%d/%m} a sábado {seg + timedelta(days=5):%d/%m}"
 
-    futuras = servico.consultas_do_paciente(conn, clinica["id"], paciente["phone"], agora=agora)
-    lembretes = dict(conn.execute(
-        """select appointment_id, min(scheduled_for) from outbound_messages where clinic_id = %s and kind = 'lembrete'
-           and status = 'agendada' and appointment_id = any(%s) group by appointment_id""",
-        (clinica["id"], [c["id"] for c in futuras])).fetchall()) if futuras else {}
-    consultas = "\n".join(
-        f"- {quando(c['starts_at'], tz)}: {c['procedimento']} com {c['profissional']} ({c['status']}) [id {c['id']}]"
-        + (f" — lembrete agendado: {quando(lembretes[c['id']], tz)}" if c["id"] in lembretes else " — sem lembrete agendado")
-        for c in futuras
-    ) or "- nenhuma"
+    widget_publico = bool(paciente.get("_widget_publico"))
     limite = clinica["regras"].limite_consultas_futuras
+    if widget_publico:
+        consultas = (
+            "- canal atual: chat público do site (sem histórico anterior). Aqui você tira dúvidas e marca NOVOS horários; "
+            "por segurança, para consultar, remarcar ou cancelar horários já marcados, oriente falar pelo WhatsApp da clínica."
+        )
+        secao_tratamentos = ""
+    else:
+        futuras = servico.consultas_do_paciente(conn, clinica["id"], paciente["phone"], agora=agora)
+        lembretes = dict(conn.execute(
+            """select appointment_id, min(scheduled_for) from outbound_messages where clinic_id = %s and kind = 'lembrete'
+               and status = 'agendada' and appointment_id = any(%s) group by appointment_id""",
+            (clinica["id"], [c["id"] for c in futuras])).fetchall()) if futuras else {}
+        consultas = "\n".join(
+            f"- {quando(c['starts_at'], tz)}: {c['procedimento']} com {c['profissional']} ({c['status']}) [id {c['id']}]"
+            + (f" — lembrete agendado: {quando(lembretes[c['id']], tz)}" if c["id"] in lembretes else " — sem lembrete agendado")
+            for c in futuras
+        ) or "- nenhuma"
+        secao_tratamentos = _tratamentos(conn, clinica, paciente, tz)
     # RN-AG-08: a assistente já começa sabendo que não cabe consulta nova (RN-TR-08: sessão de tratamento não conta)
     if tratamentos.futuras_que_contam(conn, clinica["id"], paciente["id"], agora) >= limite:
         consultas += (f"\n- ⚠️ Já atingiu o limite da clínica ({limite} consultas futuras): para marcar outra, "
                       "precisa remarcar ou cancelar uma destas. Explique isso antes de buscar horários.")
 
-    secao_tratamentos = _tratamentos(conn, clinica, paciente, tz)
     linha_convenio = _convenio(conn, clinica, paciente)
     # RN-AG-16 (D91): a assistente já sabe que não marca e passa para a recepção
     regras, t = clinica["regras"], segmentos.termos(cfg)
@@ -124,12 +132,20 @@ def instrucoes(conn, clinica: dict, paciente: dict, agora: datetime) -> str:
         ref = r and r[0]
 
     # Ações preparadas que esperam o "sim" do paciente (o token não fica no histórico de mensagens)
-    pendentes = conn.execute(
-        """select id, resumo, created_at from action_tokens
-           where clinic_id = %s and patient_id = %s and used_at is null and expires_at > now()
-           order by created_at desc limit 3""",
-        (clinica["id"], paciente["id"]),
-    ).fetchall()
+    if widget_publico:
+        pendentes = conn.execute(
+            """select id, resumo, created_at from action_tokens
+               where clinic_id = %s and patient_id = %s and action = 'marcar' and used_at is null and expires_at > now()
+               order by created_at desc limit 2""",
+            (clinica["id"], paciente["id"]),
+        ).fetchall()
+    else:
+        pendentes = conn.execute(
+            """select id, resumo, created_at from action_tokens
+               where clinic_id = %s and patient_id = %s and used_at is null and expires_at > now()
+               order by created_at desc limit 3""",
+            (clinica["id"], paciente["id"]),
+        ).fetchall()
     acoes = "\n".join(f"- token {t[0]}: {t[1]} (preparada às {t[2].astimezone(tz):%H:%M})" for t in pendentes) or "- nenhuma"
 
     cur = conn.cursor(row_factory=dict_row)
@@ -170,7 +186,7 @@ Significado das expressões (já calculado — use exatamente estas datas):
 
 # Pessoa desta conversa ({segmentos.termos(cfg)['cliente']})
 
-- Nome: {paciente.get('name') or 'ainda não informado (peça o nome completo antes de marcar)'}
+- Nome: {paciente.get('_nome_informado') or paciente.get('name') or 'ainda não informado (peça o nome completo antes de marcar)'}
 - Telefone: já identificado pelo canal — não peça o telefone.
 - Convênio: {linha_convenio}
 - {segmentos.cap(segmentos.termos(cfg)['profissional'])} de referência: {ref or 'nenhum ainda'}

@@ -373,8 +373,11 @@ def criar_ferramentas(s: Sessao) -> list:
                 raise AgendaError("DADOS_INVALIDOS",
                                   "Ainda não houve resposta do paciente a este resumo. Mostre o resumo e pergunte se pode confirmar.")
             p = t["payload"]
+            if s.conversa.get("_widget_publico") and t["action"] != "marcar":
+                raise AgendaError("SO_HUMANO", "Para remarcar ou cancelar horários já agendados, fale pelo WhatsApp da clínica.")
             if t["action"] == "marcar":
-                c = servico.marcar(conn, s.cid, telefone=s.paciente["phone"], nome=s.paciente.get("name"),
+                nome_efetivo = s.paciente.get("name") or s.paciente.get("_nome_informado")
+                c = servico.marcar(conn, s.cid, telefone=s.paciente["phone"], nome=nome_efetivo,
                                    professional_id=UUID(p["professional_id"]), service_id=UUID(p["service_id"]),
                                    inicio=datetime.fromisoformat(p["inicio"]), ator="isis", origem=s.conversa["channel"], agora=s.agora)
                 feito = f"Marcada: {c['procedimento']} com {c['profissional']} em {quando(c['starts_at'], s.tz)}"
@@ -459,6 +462,10 @@ def criar_ferramentas(s: Sessao) -> list:
         avisar(conn, s.cid, "conversa", s.conversa["id"])
         args = {"motivo": (motivo or "").strip()[:120], "resumo": (resumo or "").strip()[:500]}
         return log("chamar_humano", args, _json({"ok": True, "observacao": "a equipe assume a conversa e você para de responder; não prometa retorno (o aviso ao paciente é automático)"}))
+
+    if s.conversa.get("_widget_publico"):
+        return [info_clinica, horarios_livres, salvar_nome, preparar_agendamento,
+                confirmar_acao, registrar_convenio, chamar_humano]
 
     return [info_clinica, horarios_livres, minhas_consultas, salvar_nome, preparar_agendamento,
             preparar_remarcacao, preparar_cancelamento, confirmar_acao, registrar_convenio, avisar_pedido_tratamento,

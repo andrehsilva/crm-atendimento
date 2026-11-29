@@ -45,13 +45,21 @@ def com_aviso_de_transferencia(saida: str, chamadas: list[dict], aberta: bool) -
 
 
 
-def _historico(conn, conversa_id, antes_de) -> list[Message]:
-    rows = conn.execute(
-        """select author, content from messages
-           where conversation_id = %s and created_at < %s and author <> 'sistema'
-           order by created_at desc limit %s""",
-        (conversa_id, antes_de, HISTORICO),
-    ).fetchall()[::-1]
+def _historico(conn, conversa_id, antes_de, desde=None) -> list[Message]:
+    if desde is not None:
+        rows = conn.execute(
+            """select author, content from messages
+               where conversation_id = %s and created_at >= %s and created_at < %s and author <> 'sistema'
+               order by created_at desc limit %s""",
+            (conversa_id, desde, antes_de, HISTORICO),
+        ).fetchall()[::-1]
+    else:
+        rows = conn.execute(
+            """select author, content from messages
+               where conversation_id = %s and created_at < %s and author <> 'sistema'
+               order by created_at desc limit %s""",
+            (conversa_id, antes_de, HISTORICO),
+        ).fetchall()[::-1]
     msgs = []
     for autor, texto in rows:
         if autor == "paciente":
@@ -85,7 +93,7 @@ def responder(conn, clinica: dict, paciente: dict, conversa: dict, texto: str, r
             markdown=False,
             telemetry=False,
         )
-        entrada = _historico(conn, conversa["id"], recebida_em) + [Message(role="user", content=texto)]
+        entrada = _historico(conn, conversa["id"], recebida_em, desde=conversa.get("_widget_desde")) + [Message(role="user", content=texto)]
         r = agente.run(entrada)
         tokens = uso_ia.tokens_da_resposta(r)
         saida = (r.content or "").strip() if isinstance(r.content, str) else str(r.content or "").strip()

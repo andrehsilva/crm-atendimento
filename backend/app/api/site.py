@@ -3,8 +3,8 @@
 from html import escape
 
 from uuid import UUID
-from fastapi import APIRouter, Depends, Request
-from fastapi.responses import HTMLResponse, Response
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
@@ -13,7 +13,7 @@ from app.agenda.erros import AgendaError
 from app.auth.acesso import acesso, exigir_admin_clinica
 from app.config import get_settings
 from app.db import get_conn
-from app.site import montagem
+from app.site import montagem, widget as W
 
 publico = APIRouter(tags=["site público"])
 painel = APIRouter(prefix="/api/clinics/{clinic_id}/site", tags=["site"], dependencies=[Depends(acesso)])
@@ -41,6 +41,53 @@ def _clinica_publicada(conn, slug: str) -> tuple[UUID, str] | None:
         """select c.id, s.template from clinics c join clinic_sites s on s.clinic_id = c.id
            where c.slug = %s and c.status = 'ativa' and s.publicado""", (slug.lower(),)).fetchone()
     return (r[0], r[1]) if r else None
+
+
+def _clinica_com_widget(conn, slug: str) -> UUID:
+    r = conn.execute(
+        """select c.id from clinics c join clinic_sites s on s.clinic_id = c.id
+           where c.slug = %s and c.status = 'ativa' and s.publicado
+             and coalesce((s.secoes->>'widget_agendamento')::boolean, false)""",
+        (slug.lower(),),
+    ).fetchone()
+    if not r:
+        raise HTTPException(404, "Widget de agendamento indisponível.")
+    return r[0]
+
+
+def _ip_cliente(request: Request) -> str:
+    enc = request.headers.get("x-forwarded-for") or ""
+    return enc.split(",")[0].strip() or (request.client.host if request.client else "local")
+
+
+class IniciarWidgetBody(BaseModel):
+    nome: str = Field(min_length=2, max_length=160)
+    telefone: str = Field(min_length=8, max_length=30)
+
+
+class MensagemWidgetBody(BaseModel):
+    token: str = Field(min_length=16, max_length=2000)
+    texto: str = Field(min_length=1, max_length=1500)
+
+
+@publico.post("/site/{slug}/widget/iniciar", include_in_schema=False)
+def widget_iniciar_publico(slug: str, body: IniciarWidgetBody, request: Request, conn=Depends(get_conn)):
+    W.verificar_limite_ip(_ip_cliente(request), "iniciar", maximo=12, janela_s=600)
+    cid = _clinica_com_widget(conn, slug)
+    return W.iniciar_sessao(conn, cid, body.nome, body.telefone)
+
+
+@publico.get("/site/{slug}/widget/mensagens", include_in_schema=False)
+def widget_listar_publico(slug: str, token: str, conn=Depends(get_conn)):
+    cid = _clinica_com_widget(conn, slug)
+    return W.listar_mensagens(conn, cid, token)
+
+
+@publico.post("/site/{slug}/widget/mensagens", include_in_schema=False)
+def widget_enviar_publico(slug: str, body: MensagemWidgetBody, request: Request, conn=Depends(get_conn)):
+    W.verificar_limite_ip(_ip_cliente(request), "enviar", maximo=30, janela_s=300)
+    cid = _clinica_com_widget(conn, slug)
+    return W.enviar_mensagem(conn, cid, body.token, body.texto)
 
 
 @publico.get("/site/sitemap.xml", include_in_schema=False)
@@ -120,6 +167,10 @@ class Publicar(BaseModel):
     publicado: bool
 
 
+class WidgetToggle(BaseModel):
+    ativo: bool
+
+
 class CorLayout(BaseModel):
     layout: str = Field(pattern="^(classico|moderno|acolhedor)$")
     cor: str | None = Field(None, pattern=r"^#[0-9a-fA-F]{6}$")  # vazio = volta para a cor da clínica
@@ -129,7 +180,9 @@ def estado(conn, clinic_id: UUID) -> dict:
     template, publicado = _site(conn, clinic_id)
     slug, cfg = conn.execute("select slug, settings from clinics where id = %s", (clinic_id,)).fetchone()
     cores = {k: montagem.cor_do_layout(conn, clinic_id, k) for k in montagem.LAYOUTS}
+    widget_ativo = montagem.conteudo(conn, clinic_id)["secoes"]["widget_agendamento"]
     return {"template": template, "publicado": publicado, "url": f"{get_settings().site_base_url.rstrip('/')}/{slug}",
+            "widget_agendamento": widget_ativo,
             "cores": cores, "cor_clinica": aparencia.cor_da_clinica(cfg),
             "pode_publicar": inicial.concluida(conn, clinic_id),
             "layouts": [{"id": k, "nome": n, "descricao": d} for k, (n, d) in montagem.LAYOUTS.items()]}
@@ -176,12 +229,41 @@ def publicar(clinic_id: UUID, body: Publicar, request: Request, conn=Depends(get
     return estado(conn, clinic_id)
 
 
+@painel.put("/widget", summary="Ativar ou desativar o widget de agendamento no site")
+def salvar_widget(clinic_id: UUID, body: WidgetToggle, request: Request, conn=Depends(get_conn)):
+    exigir_admin_clinica(request, clinic_id)
+    atual = montagem.conteudo(conn, clinic_id)["secoes"]
+    atual["widget_agendamento"] = body.ativo
+    conn.execute(
+        """insert into clinic_sites (clinic_id, secoes) values (%s, %s)
+           on conflict (clinic_id) do update set secoes = excluded.secoes, updated_at = now()""",
+        (clinic_id, Jsonb(atual)),
+    )
+    return estado(conn, clinic_id)
+
+
 @painel.get("/previa", response_class=HTMLResponse, summary="Prévia do site com um layout (só para a equipe da clínica)")
-def previa(clinic_id: UUID, layout: str | None = None, cor: str | None = None, conn=Depends(get_conn)):
+def previa(clinic_id: UUID, layout: str | None = None, cor: str | None = None,
+           widget: bool | None = None, conn=Depends(get_conn)):
     # cor ainda não salva (o painel mostra antes de salvar): só vale se for #RRGGBB legível; senão usa a salva
     ok = cor and aparencia.COR_RE.match(cor) and aparencia.contraste_com_branco(cor) >= aparencia.CONTRASTE_MINIMO
     return _html(montagem.desenhar(conn, clinic_id, layout or _site(conn, clinic_id)[0], previa=True,
-                                   cor=cor.lower() if ok else None), cache="no-store")
+                                   cor=cor.lower() if ok else None, widget=widget), cache="no-store")
+
+
+@painel.post("/previa-widget/iniciar", include_in_schema=False)
+def widget_iniciar_previa(clinic_id: UUID, body: IniciarWidgetBody, conn=Depends(get_conn)):
+    return W.iniciar_sessao(conn, clinic_id, body.nome, body.telefone)
+
+
+@painel.get("/previa-widget/mensagens", include_in_schema=False)
+def widget_listar_previa(clinic_id: UUID, token: str, conn=Depends(get_conn)):
+    return W.listar_mensagens(conn, clinic_id, token)
+
+
+@painel.post("/previa-widget/mensagens", include_in_schema=False)
+def widget_enviar_previa(clinic_id: UUID, body: MensagemWidgetBody, conn=Depends(get_conn)):
+    return W.enviar_mensagem(conn, clinic_id, body.token, body.texto)
 
 
 # ---------------------------------------------------------------------------
@@ -197,6 +279,7 @@ class Secoes(BaseModel):
     ordem: list[str] = Field(default_factory=list, max_length=10)
     ocultas: list[str] = Field(default_factory=list, max_length=10)
     equipe_no_topo: bool = True
+    widget_agendamento: bool | None = None
     procedimentos_ocultos: list[UUID] = Field(default_factory=list, max_length=200)
 
 
@@ -243,8 +326,10 @@ def salvar_conteudo(clinic_id: UUID, body: Conteudo, request: Request, conn=Depe
     validos = set(montagem.SECOES)
     ordem = [x for x in dict.fromkeys(body.secoes.ordem) if x in validos]
     existentes = {r[0] for r in conn.execute("select id from services where clinic_id = %s", (clinic_id,)).fetchall()}
+    widget_atual = montagem.conteudo(conn, clinic_id)["secoes"]["widget_agendamento"]
     secoes = {"ordem": ordem, "ocultas": [x for x in set(body.secoes.ocultas) if x in validos],
               "equipe_no_topo": body.secoes.equipe_no_topo,
+              "widget_agendamento": widget_atual if body.secoes.widget_agendamento is None else body.secoes.widget_agendamento,
               "procedimentos_ocultos": [str(x) for x in body.secoes.procedimentos_ocultos if x in existentes]}
     textos = {k: v.strip() for k, v in body.textos.model_dump().items()}
     conn.execute(

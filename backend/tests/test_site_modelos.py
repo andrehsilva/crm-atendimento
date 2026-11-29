@@ -148,3 +148,14 @@ def test_escape_contra_xss_nos_tres_modelos():
         html = montagem._env.get_template(f"{layout}.html").render(s=d, json_ld=montagem._json_ld(d), previa=False)
         assert '<script>alert("xss")</script>' not in html
         assert "&lt;script&gt;" in html
+
+
+def test_moderno_com_um_profissional_nao_usa_trilho_nem_sombra_interna_na_foto():
+    d = _dados_exemplo(com_foto=True)
+    d["equipe"] = d["equipe"][:1]
+    d["carrossel"] = d["equipe"][:1]
+    html = montagem._env.get_template("moderno.html").render(s=d, json_ld=montagem._json_ld(d), previa=False)
+    assert "vitrine-foto" in html
+    assert "rodape-foto" in html
+    assert "data-trilho" not in html  # 1 profissional só: sem scroll container que corte cantos/sombras
+
