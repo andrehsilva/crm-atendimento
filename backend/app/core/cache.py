@@ -20,22 +20,48 @@ _dados: dict[str, tuple[float, Any]] = {}
 _trava = threading.Lock()
 
 
-def memo(chave: str, ttl: float, calcular: Callable[[], Any]) -> Any:
-    """Devolve o valor guardado em `chave` se ainda vale; senão calcula, guarda e devolve."""
+_VAZIO = object()
+
+
+def obter(chave: str) -> Any:
+    """Devolve o valor guardado se válido, ou `_VAZIO` se ausente/vencido/desligado."""
     if not ATIVO:
-        return calcular()
+        return _VAZIO
     agora = time.monotonic()
     with _trava:
         achado = _dados.get(chave)
     if achado and achado[0] > agora:
         return achado[1]
-    valor = calcular()
+    return _VAZIO
+
+
+def guardar(chave: str, ttl: float, valor: Any) -> Any:
+    if not ATIVO:
+        return valor
+    agora = time.monotonic()
     with _trava:
         _dados[chave] = (agora + ttl, valor)
         if len(_dados) > 2000:  # nunca cresce sem limite: joga fora o que já venceu
             for k in [k for k, (vence, _) in _dados.items() if vence <= agora]:
                 _dados.pop(k, None)
     return valor
+
+
+def memo(chave: str, ttl: float, calcular: Callable[[], Any]) -> Any:
+    """Devolve o valor guardado em `chave` se ainda vale; senão calcula, guarda e devolve."""
+    achado = obter(chave)
+    if achado is not _VAZIO:
+        return achado
+    return guardar(chave, ttl, calcular())
+
+
+def invalidar(*prefixos: str) -> None:
+    """Remove só as chaves que começam com um dos prefixos informados."""
+    if not prefixos:
+        return
+    with _trava:
+        for k in [k for k in _dados if k.startswith(prefixos)]:
+            _dados.pop(k, None)
 
 
 def limpar() -> None:

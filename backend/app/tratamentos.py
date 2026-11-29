@@ -110,6 +110,26 @@ def registrar_pergunta(conn, clinic_id: UUID, patient_id: UUID, service_id: UUID
 # ---------------------------------------------------------------------------
 # Tags automáticas (RN-TR-11, D90)
 # ---------------------------------------------------------------------------
+def montar_tags(realizadas: int, abertos: list | None, convenio: str | None, nome_convenio: str | None) -> list[dict]:
+    """Monta a lista de tags automáticas a partir de campos já agregados na consulta principal."""
+    lista = []
+    if realizadas == 0:
+        lista.append({"codigo": "novo", "rotulo": "Novo"})
+    elif realizadas >= 2:
+        lista.append({"codigo": "recorrente", "rotulo": "Recorrente"})
+    for t in abertos or ():
+        if t["status"] == "aguardando":
+            lista.append({"codigo": "aguardando", "rotulo": f"Aguardando {motivo(t)}", "procedimento": t["procedimento"]})
+        else:
+            lista.append({"codigo": "em_tratamento", "rotulo": f"Em tratamento · {t['procedimento']}",
+                          "procedimento": t["procedimento"]})
+    if convenio == "particular":  # Etapa 22 (D94)
+        lista.append({"codigo": "particular", "rotulo": "Particular"})
+    elif convenio == "convenio":
+        lista.append({"codigo": "convenio", "rotulo": nome_convenio or "Convênio"})
+    return lista
+
+
 def tags(conn, clinic_id: UUID, patient_ids: list) -> dict:
     """{patient_id: [{"codigo": "novo"|"recorrente"|"em_tratamento"|"aguardando", "rotulo": "..."}]}"""
     if not patient_ids:
@@ -128,25 +148,8 @@ def tags(conn, clinic_id: UUID, patient_ids: list) -> dict:
            where p.clinic_id = %s and p.id = any(%s)""",
         (list(ABERTOS), clinic_id, list(patient_ids)),
     ).fetchall()
-    saida: dict = {}
-    for pid, realizadas, abertos, convenio, nome_convenio in linhas:
-        lista = []
-        if realizadas == 0:
-            lista.append({"codigo": "novo", "rotulo": "Novo"})
-        elif realizadas >= 2:
-            lista.append({"codigo": "recorrente", "rotulo": "Recorrente"})
-        for t in abertos:
-            if t["status"] == "aguardando":
-                lista.append({"codigo": "aguardando", "rotulo": f"Aguardando {motivo(t)}", "procedimento": t["procedimento"]})
-            else:
-                lista.append({"codigo": "em_tratamento", "rotulo": f"Em tratamento · {t['procedimento']}",
-                              "procedimento": t["procedimento"]})
-        if convenio == "particular":  # Etapa 22 (D94)
-            lista.append({"codigo": "particular", "rotulo": "Particular"})
-        elif convenio == "convenio":
-            lista.append({"codigo": "convenio", "rotulo": nome_convenio or "Convênio"})
-        saida[pid] = lista
-    return saida
+    return {pid: montar_tags(realizadas, abertos, convenio, nome_convenio)
+            for pid, realizadas, abertos, convenio, nome_convenio in linhas}
 
 
 # ---------------------------------------------------------------------------

@@ -1,33 +1,35 @@
-import type { ReactNode } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { BrowserRouter, Outlet, Route, Routes } from 'react-router-dom'
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import { opcoesPersistencia, queryClient } from './lib/cache'
 import { ProvedorAvisos } from './components/Aviso'
 import { Sidebar } from './components/Sidebar'
 import { Topbar } from './components/Topbar'
-import { ProvedorAuth } from './lib/auth'
-import { AdminLayout } from './pages/admin/AdminLayout'
-import { AdminClinicaDetalhe } from './pages/admin/ClinicaDetalhe'
-import { AdminClinicas } from './pages/admin/Clinicas'
-import { AdminPlataforma } from './pages/admin/Plataforma'
-import { AdminUso } from './pages/admin/Uso'
-import { ProvedorClinica } from './lib/clinica'
+import { ProvedorAuth, useAuth } from './lib/auth'
+import { ProvedorClinica, useClinica } from './lib/clinica'
 import { Agenda } from './pages/Agenda'
 import { Clientes } from './pages/Clientes'
 import { Crm } from './pages/Crm'
 import { Dashboard } from './pages/Dashboard'
-import { Demo } from './pages/Demo'
-import { Configuracoes } from './pages/Configuracoes'
-import { Mensagens } from './pages/Mensagens'
-import { Relatorios } from './pages/Relatorios'
 import { AvisoIaDesligada } from './pages/config/IaClinica'
 import { AvisoTetoIa } from './pages/config/UsoIa'
 import { AguardandoConfiguracao, AvisoPendencias, PrimeirosPassos } from './pages/PrimeirosPassos'
-import { useAuth } from './lib/auth'
-import { useClinica } from './lib/clinica'
-import { RedefinirSenha } from './pages/RedefinirSenha'
 import { BarraCelular, SoComputador, TopoCelular } from './components/MenuCelular'
 import { useCelular } from './lib/celular'
+
+// Telas secundárias carregadas sob demanda para enxugar o bundle inicial
+const AdminLayout = lazy(() => import('./pages/admin/AdminLayout').then((m) => ({ default: m.AdminLayout })))
+const AdminClinicas = lazy(() => import('./pages/admin/Clinicas').then((m) => ({ default: m.AdminClinicas })))
+const AdminClinicaDetalhe = lazy(() => import('./pages/admin/ClinicaDetalhe').then((m) => ({ default: m.AdminClinicaDetalhe })))
+const AdminUso = lazy(() => import('./pages/admin/Uso').then((m) => ({ default: m.AdminUso })))
+const AdminPlataforma = lazy(() => import('./pages/admin/Plataforma').then((m) => ({ default: m.AdminPlataforma })))
+const Configuracoes = lazy(() => import('./pages/Configuracoes').then((m) => ({ default: m.Configuracoes })))
+const Relatorios = lazy(() => import('./pages/Relatorios').then((m) => ({ default: m.Relatorios })))
+const Mensagens = lazy(() => import('./pages/Mensagens').then((m) => ({ default: m.Mensagens })))
+const Demo = lazy(() => import('./pages/Demo').then((m) => ({ default: m.Demo })))
+const RedefinirSenha = lazy(() => import('./pages/RedefinirSenha').then((m) => ({ default: m.RedefinirSenha })))
+
+const CarregandoTela = <div className="grid h-full min-h-40 place-items-center text-sm text-muted">Carregando…</div>
 
 
 function Layout() {
@@ -105,29 +107,31 @@ export default function App() {
     <PersistQueryClientProvider client={queryClient} persistOptions={opcoesPersistencia}>
       <ProvedorAvisos>
         <BrowserRouter>
-          <Routes>
-            <Route path="redefinir-senha" element={<RedefinirSenha />} />
-            <Route element={<AreaLogada />}>
-              <Route path="admin" element={<SoGestao><AdminLayout /></SoGestao>}>
-                <Route index element={<AdminClinicas />} />
-                <Route path="clinicas/:id" element={<AdminClinicaDetalhe />} />
-                <Route path="uso" element={<AdminUso />} />
-                <Route path="plataforma" element={<AdminPlataforma />} />
-              </Route>
-              <Route element={<AreaClinica />}>
-                <Route path="demo" element={<Demo />} />
-                <Route element={<Layout />}>
-                  <Route index element={<Dashboard />} />
-                  <Route path="crm" element={<Crm />} />
-                  <Route path="agenda" element={<Agenda />} />
-                  <Route path="mensagens" element={<Mensagens />} />
-                  <Route path="clientes" element={<Clientes />} />
-                  <Route path="relatorios" element={<SoGestao><Relatorios /></SoGestao>} />
-                  <Route path="configuracoes" element={<SoGestao><Configuracoes /></SoGestao>} />
+          <Suspense fallback={CarregandoTela}>
+            <Routes>
+              <Route path="redefinir-senha" element={<RedefinirSenha />} />
+              <Route element={<AreaLogada />}>
+                <Route path="admin" element={<SoGestao><AdminLayout /></SoGestao>}>
+                  <Route index element={<AdminClinicas />} />
+                  <Route path="clinicas/:id" element={<AdminClinicaDetalhe />} />
+                  <Route path="uso" element={<AdminUso />} />
+                  <Route path="plataforma" element={<AdminPlataforma />} />
+                </Route>
+                <Route element={<AreaClinica />}>
+                  <Route path="demo" element={<Demo />} />
+                  <Route element={<Layout />}>
+                    <Route index element={<Dashboard />} />
+                    <Route path="crm" element={<Crm />} />
+                    <Route path="agenda" element={<Agenda />} />
+                    <Route path="mensagens" element={<Mensagens />} />
+                    <Route path="clientes" element={<Clientes />} />
+                    <Route path="relatorios" element={<SoGestao><Relatorios /></SoGestao>} />
+                    <Route path="configuracoes" element={<SoGestao><Configuracoes /></SoGestao>} />
+                  </Route>
                 </Route>
               </Route>
-            </Route>
-          </Routes>
+            </Routes>
+          </Suspense>
         </BrowserRouter>
       </ProvedorAvisos>
     </PersistQueryClientProvider>

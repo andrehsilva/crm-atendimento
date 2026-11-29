@@ -23,7 +23,9 @@ WHATSAPP_CAIU = ("SCAN_QR_CODE", "STOPPED", "FAILED")
 NOME_MENSAGEM = {"tratamento": "Convite para seguir o tratamento", "pos_consulta": "Pós-consulta", "retorno": "Convite de retorno", "confirmacao": "Confirmação", "remarcacao": "Aviso de remarcação", "cancelamento": "Aviso de cancelamento",
                  "lembrete": "Lembrete", "aniversario": "Mensagem de aniversário", "campanha": "Campanha"}
 
-_SQL = """
+_USO_ORIGINAL = uso_ia.situacao
+
+_SQL_COMPLETO = """
 with eventos as (
   -- situação: conversas esperando a equipe (contato na blacklist só aparece quando a última mensagem é dele)
   select 'humano:' || cv.id as chave, 'humano' as tipo, cv.last_message_at as quando,
@@ -91,13 +93,41 @@ with eventos as (
     join patients p on p.id = a.patient_id and p.clinic_id = a.clinic_id
     join services s on s.id = a.service_id
    where e.clinic_id = %(c)s and e.created_at >= %(desde)s and e.action = 'faltou'
+),
+ev_lidos as (
+  select e.*, (r.chave is not null) as lida
+    from eventos e
+    left join notification_reads r on r.clinic_id = %(c)s and r.user_id = %(u)s and r.chave = e.chave
+   order by e.quando desc
+   limit %(limite)s
+),
+presencas as (
+  select a.id, a.starts_at, a.ends_at, p.id as pid, p.name, p.phone, s.name as procedimento, pr.name as profissional
+    from appointments a
+    join patients p on p.id = a.patient_id and p.clinic_id = a.clinic_id
+    join services s on s.id = a.service_id
+    join professionals pr on pr.id = a.professional_id
+   where a.clinic_id = %(c)s and a.status in ('agendada', 'confirmada')
+     and a.ends_at <= %(agora)s and a.ends_at > %(agora)s - interval '30 days'
+   order by a.starts_at limit 50
 )
-select e.*, (r.chave is not null) as lida
-  from eventos e
-  left join notification_reads r on r.clinic_id = %(c)s and r.user_id = %(u)s and r.chave = e.chave
- order by e.quando desc
- limit %(limite)s
+select
+  coalesce((select json_agg(row_to_json(ev_lidos)) from ev_lidos), '[]'::json) as eventos,
+  coalesce((select json_agg(row_to_json(presencas)) from presencas), '[]'::json) as presencas,
+  (select status from whatsapp_instances where clinic_id = %(c)s and enabled limit 1) as wpp_status,
+  (select updated_at from whatsapp_instances where clinic_id = %(c)s and enabled limit 1) as wpp_updated_at,
+  coalesce((select sum(ar.custo_usd) from agent_runs ar
+            where ar.clinic_id = %(c)s and ar.created_at >= %(inicio_mes)s), 0) as gasto_mes_usd,
+  (select teto_mensal_usd from clinic_ai where clinic_id = %(c)s) as teto_mensal_usd,
+  exists(select 1 from notification_reads where clinic_id = %(c)s and user_id = %(u)s and chave = %(chave_ia_aviso)s) as ia_lida_aviso,
+  exists(select 1 from notification_reads where clinic_id = %(c)s and user_id = %(u)s and chave = %(chave_ia_pausada)s) as ia_lida_pausada
 """
+
+
+def _dt(v) -> datetime | None:
+    if v is None or isinstance(v, datetime):
+        return v
+    return datetime.fromisoformat(v)
 
 
 def _texto(linha: dict, clinica: dict, t: dict, ia: str) -> tuple[str, str]:
@@ -111,14 +141,14 @@ def _texto(linha: dict, clinica: dict, t: dict, ia: str) -> tuple[str, str]:
             return f"{quem} esperando contato", (linha["detalhe"] or "").strip()[:120]
         return f"{nome} aguardando atendimento humano", (linha["detalhe"] or "").strip()[:120]
     if tipo == "marcada":
-        return f"{ia} marcou {t['uma']} {at}", f"{nome} · {linha['extra']} · {quando(linha['inicio'], tz)}"
+        return f"{ia} marcou {t['uma']} {at}", f"{nome} · {linha['extra']} · {quando(_dt(linha['inicio']), tz)}"
     if tipo == "remarcada":
-        return f"{ia} remarcou {t['uma']} {at}", (f"{nome} · {linha['extra']} · agora {quando(linha['inicio_alvo'], tz)}"
-                                                  f" (era {quando(linha['inicio'], tz)})")
+        return f"{ia} remarcou {t['uma']} {at}", (f"{nome} · {linha['extra']} · agora {quando(_dt(linha['inicio_alvo']), tz)}"
+                                                  f" (era {quando(_dt(linha['inicio']), tz)})")
     if tipo == "cancelada":
-        return f"{ia} cancelou {t['uma']} {at}", f"{nome} · {linha['extra']} · {quando(linha['inicio'], tz)}"
+        return f"{ia} cancelou {t['uma']} {at}", f"{nome} · {linha['extra']} · {quando(_dt(linha['inicio']), tz)}"
     if tipo == "confirmada":
-        return f"{nome} confirmou {t['o']} {at}", f"{linha['extra']} · {quando(linha['inicio'], tz)}"
+        return f"{nome} confirmou {t['o']} {at}", f"{linha['extra']} · {quando(_dt(linha['inicio']), tz)}"
     if tipo == "falhou":
         return "Mensagem não enviada", f"{NOME_MENSAGEM.get(linha['extra'], 'Mensagem')} para {nome}" + (
             f" · {linha['detalhe']}" if linha["detalhe"] else "")
@@ -133,30 +163,42 @@ def _texto(linha: dict, clinica: dict, t: dict, ia: str) -> tuple[str, str]:
     if tipo == "faltou_sessao":
         n, total = (linha["detalhe"] or "|").split("|", 1)
         return (f"{nome} faltou à sessão {n}" + (f" de {total}" if total else ""),
-                f"{linha['extra']} · {quando(linha['inicio'], tz)}")
+                f"{linha['extra']} · {quando(_dt(linha['inicio']), tz)}")
     return "Resposta não enviada pelo WhatsApp", f"A resposta para {nome} não chegou. Veja a conversa."
 
 
 def listar(conn, clinic_id: UUID, user_id: UUID, agora: datetime | None = None) -> dict:
-    clinica = servico.carregar_clinica(conn, clinic_id)
-    agora = agora or relogio.agora().astimezone(clinica["tz"])
+    """1 ida ao banco (antes eram 7–8 queries sequenciais)."""
+    clinica = servico.carregar_clinica_leitura(conn, clinic_id)
+    tz = clinica["tz"]
+    agora = agora or relogio.agora().astimezone(tz)
+    local = agora.astimezone(tz)
+    inicio_mes = local.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     t = segmentos.termos(clinica["settings"])
     ia = (clinica["settings"] or {}).get("nome_assistente") or "Ísis"
 
-    linhas = conn.cursor(row_factory=dict_row).execute(
-        _SQL, {"c": clinic_id, "u": user_id, "desde": agora - timedelta(days=DIAS_ACONTECIMENTOS), "limite": LIMITE,
-               "hoje": agora.astimezone(clinica["tz"]).date(), "tz": clinica["timezone"]},
-    ).fetchall()
+    res = conn.cursor(row_factory=dict_row).execute(
+        _SQL_COMPLETO, {
+            "c": clinic_id, "u": user_id, "agora": agora,
+            "desde": agora - timedelta(days=DIAS_ACONTECIMENTOS), "limite": LIMITE,
+            "hoje": local.date(), "tz": clinica["timezone"], "inicio_mes": inicio_mes,
+            "chave_ia_aviso": f"ia:{agora:%Y-%m}:aviso",
+            "chave_ia_pausada": f"ia:{agora:%Y-%m}:pausada",
+        },
+    ).fetchone()
 
     situacoes: list[dict] = []
     acontecimentos: list[dict] = []
-    for r in linhas:
+    for r in res["eventos"]:
         titulo, texto = _texto(r, clinica, t, ia)
-        item = {"chave": r["chave"], "tipo": r["tipo"], "titulo": titulo, "texto": texto, "quando": r["quando"],
-                "paciente": {"id": r["paciente_id"], "name": r["nome"], "phone": r["telefone"]},
+        inicio_alvo = _dt(r["inicio_alvo"])
+        quando_dt = _dt(r["quando"])
+        item = {"chave": r["chave"], "tipo": r["tipo"], "titulo": titulo, "texto": texto, "quando": quando_dt,
+                "paciente": {"id": UUID(r["paciente_id"]) if isinstance(r["paciente_id"], str) else r["paciente_id"],
+                             "name": r["nome"], "phone": r["telefone"]},
                 # para o sino abrir a agenda no dia certo, já com a consulta aberta
-                "consulta_id": r["consulta_id"],
-                "dia": r["inicio_alvo"].astimezone(clinica["tz"]).date().isoformat() if r["inicio_alvo"] else None}
+                "consulta_id": UUID(r["consulta_id"]) if isinstance(r["consulta_id"], str) else r["consulta_id"],
+                "dia": inicio_alvo.astimezone(tz).date().isoformat() if inicio_alvo else None}
         if r["tipo"] == "humano":
             situacoes.append({**item, "situacao": True, "lida": False})
         else:
@@ -164,34 +206,28 @@ def listar(conn, clinic_id: UUID, user_id: UUID, agora: datetime | None = None) 
     situacoes.sort(key=lambda x: x["quando"])  # quem espera há mais tempo primeiro
 
     # Situação: consulta que já terminou e ninguém registrou se o paciente veio (pedido do usuário, 22/11/2026).
-    # Some sozinha quando marcam Compareceu / Faltou (ou cancelam). Olha os últimos 30 dias.
-    tz = clinica["tz"]
-    for c in conn.cursor(row_factory=dict_row).execute(
-            """select a.id, a.starts_at, a.ends_at, p.id as pid, p.name, p.phone, s.name as procedimento, pr.name as profissional
-               from appointments a join patients p on p.id = a.patient_id and p.clinic_id = a.clinic_id
-               join services s on s.id = a.service_id join professionals pr on pr.id = a.professional_id
-               where a.clinic_id = %s and a.status in ('agendada', 'confirmada')
-                 and a.ends_at <= %s and a.ends_at > %s - interval '30 days'
-               order by a.starts_at limit 50""", (clinic_id, agora, agora)).fetchall():
+    for c in res["presencas"]:
+        starts = _dt(c["starts_at"])
+        ends = _dt(c["ends_at"])
         situacoes.append({
-            "chave": f"presenca:{c['id']}", "tipo": "presenca", "situacao": True, "lida": False, "quando": c["ends_at"],
+            "chave": f"presenca:{c['id']}", "tipo": "presenca", "situacao": True, "lida": False, "quando": ends,
             "titulo": f"Registrar presença: {c['name'] or 'Paciente sem nome'}",
-            "texto": f"{c['procedimento']} com {c['profissional']} · {quando(c['starts_at'], tz)} — compareceu ou faltou?",
-            "paciente": {"id": c["pid"], "name": c["name"], "phone": c["phone"]},
-            "consulta_id": c["id"], "dia": c["starts_at"].astimezone(tz).date().isoformat(),
+            "texto": f"{c['procedimento']} com {c['profissional']} · {quando(starts, tz)} — compareceu ou faltou?",
+            "paciente": {"id": UUID(c["pid"]) if isinstance(c["pid"], str) else c["pid"], "name": c["name"], "phone": c["phone"]},
+            "consulta_id": UUID(c["id"]) if isinstance(c["id"], str) else c["id"],
+            "dia": starts.astimezone(tz).date().isoformat(),
         })
 
-    w = conn.execute("select status, updated_at from whatsapp_instances where clinic_id = %s and enabled", (clinic_id,)).fetchone()
-    if w and w[0] in WHATSAPP_CAIU:
+    if res["wpp_status"] in WHATSAPP_CAIU:
         situacoes.insert(0, {"chave": "whatsapp", "tipo": "whatsapp", "situacao": True, "lida": False, "paciente": None,
-                             "titulo": "WhatsApp desconectado", "quando": w[1], "consulta_id": None, "dia": None,
+                             "titulo": "WhatsApp desconectado", "quando": res["wpp_updated_at"], "consulta_id": None, "dia": None,
                              "texto": "As mensagens não estão chegando. Reconecte em Configurações › Canais."})
 
-    uso = uso_ia.situacao(conn, clinic_id)
+    uso = (uso_ia.montar_situacao(res["gasto_mes_usd"], res["teto_mensal_usd"])
+           if uso_ia.situacao is _USO_ORIGINAL else uso_ia.situacao(conn, clinic_id))
     if uso["nivel"] in ("aviso", "pausada"):
         chave = f"ia:{agora:%Y-%m}:{uso['nivel']}"
-        lida = conn.execute("select 1 from notification_reads where clinic_id = %s and user_id = %s and chave = %s",
-                            (clinic_id, user_id, chave)).fetchone() is not None
+        lida = res["ia_lida_aviso"] if uso["nivel"] == "aviso" else res["ia_lida_pausada"]
         titulo = (f"Gasto da IA em {uso['pct']:.0f}% do teto do mês" if uso["nivel"] == "aviso"
                   else f"{ia} pausada: o teto de gasto do mês foi atingido")
         acontecimentos.insert(0, {"chave": chave, "tipo": "ia", "situacao": False, "lida": lida, "paciente": None,

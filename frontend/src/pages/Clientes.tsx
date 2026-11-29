@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BotOff, CalendarClock, FolderOpen, NotebookPen, Pencil, Search, Stethoscope, Users } from 'lucide-react'
 import { api, type ConveniosClinica, type Etapa, type Paciente } from '../lib/api'
 import { useClinica } from '../lib/clinica'
@@ -57,6 +57,7 @@ export function Clientes() {
       if (soBlacklist) qs.set('blacklist', 'true')
       return api.get<Paciente[]>(`/clinics/${clinica.id}/patients${qs.size ? `?${qs}` : ''}`)
     },
+    placeholderData: keepPreviousData,
   })
   const alternarBlacklist = useMutation({
     mutationFn: (p: Paciente) => api.patch(`/clinics/${clinica.id}/patients/${p.id}`, { ia_bloqueada: !p.ia_bloqueada }),

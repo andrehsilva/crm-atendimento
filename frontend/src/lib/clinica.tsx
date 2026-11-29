@@ -21,15 +21,22 @@ const INVALIDA: Record<string, string[]> = {
   whatsapp: ['canais', 'clinica', 'notificacoes'], // D79: conexão ou pausa mudou
 }
 
-/** Escuta o backend (SSE) e recarrega só o que mudou. */
+/** Escuta o backend (SSE) e recarrega só o que mudou (agrupa rajadas em 150 ms para evitar refetches duplicados). */
 function useTempoReal(clinicId: string | undefined) {
   const qc = useQueryClient()
   useEffect(() => {
     if (!clinicId) return
     let es: EventSource | null = null
     let espera: ReturnType<typeof setTimeout> | undefined
+    let loteTimer: ReturnType<typeof setTimeout> | undefined
+    const pendentes = new Set<string>()
     let ativo = true
     let jaAbriu = false
+    const descarregar = () => {
+      loteTimer = undefined
+      for (const chave of pendentes) qc.invalidateQueries({ queryKey: [chave] })
+      pendentes.clear()
+    }
     const conectar = () => {
       es = new EventSource(`/api/clinics/${clinicId}/events`)
       // Etapa 32: as telas ficam guardadas por mais tempo; se a conexão caiu e voltou, algum aviso pode ter se
@@ -41,7 +48,10 @@ function useTempoReal(clinicId: string | undefined) {
       es.onmessage = (m) => {
         try {
           const ev = JSON.parse(m.data) as { tipo: string }
-          for (const chave of INVALIDA[ev.tipo] ?? []) qc.invalidateQueries({ queryKey: [chave] })
+          for (const chave of INVALIDA[ev.tipo] ?? []) pendentes.add(chave)
+          if (pendentes.size > 0 && !loteTimer) {
+            loteTimer = setTimeout(descarregar, 150)
+          }
         } catch {
           // aviso mal formado: ignora
         }
@@ -58,6 +68,8 @@ function useTempoReal(clinicId: string | undefined) {
     return () => {
       ativo = false
       clearTimeout(espera)
+      clearTimeout(loteTimer)
+      pendentes.clear()
       es?.close()
     }
   }, [clinicId, qc])
@@ -69,7 +81,13 @@ export function ProvedorClinica({ children }: { children: ReactNode }) {
   // A lista vem com a clínica de apresentação primeiro (D55): sem escolha guardada, é por ela que se entra
   const lista = useQuery({ queryKey: ['clinicas'], queryFn: () => api.get<ItemLista[]>('/clinics') })
   const guardada = clinicaGuardada()
-  const id = lista.data?.find((c) => c.id === guardada)?.id ?? lista.data?.[0]?.id
+  // Elimina espera serial no boot: para usuários da clínica, já sabemos o clinic_id pelo /auth/me
+  const idConhecido = !usuario.super_admin
+    ? (guardada && usuario.clinicas.some((c) => c.clinic_id === guardada)
+      ? guardada
+      : usuario.clinicas.length === 1 ? usuario.clinicas[0].clinic_id : undefined)
+    : undefined
+  const id = lista.data?.find((c) => c.id === guardada)?.id ?? lista.data?.[0]?.id ?? idConhecido
   const clinica = useQuery({ queryKey: ['clinica', id], queryFn: () => api.get<Clinica>(`/clinics/${id}`), enabled: !!id })
   const cadastros = useQuery({
     queryKey: ['cadastros', id],
@@ -91,7 +109,7 @@ export function ProvedorClinica({ children }: { children: ReactNode }) {
     if (!pronto || !id) return
     const t = setTimeout(() => {
       qcPre.prefetchQuery({ queryKey: ['kanban', id], queryFn: () => api.get(`/clinics/${id}/kanban`) })
-      qcPre.prefetchQuery({ queryKey: ['pacientes', id, '', false], queryFn: () => api.get(`/clinics/${id}/patients`) })
+      qcPre.prefetchQuery({ queryKey: ['pacientes', id, '', false, false], queryFn: () => api.get(`/clinics/${id}/patients`) })
     }, 1500)
     return () => clearTimeout(t)
   }, [pronto, id, qcPre])

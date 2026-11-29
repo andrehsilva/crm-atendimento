@@ -16,7 +16,7 @@ from psycopg.types.json import Jsonb
 
 from app.agenda import regras as R
 from app.agenda.erros import AgendaError
-from app.core import relogio
+from app.core import cache, relogio
 from app.core.telefone import TelefoneInvalido, normalizar_telefone
 from app.eventos import avisar
 from app.painel import avisos, crm
@@ -46,6 +46,21 @@ def carregar_clinica(conn, clinic_id: UUID) -> dict:
     c["tz"] = ZoneInfo(c["timezone"])
     c["regras"] = R.RegrasClinica.de_settings(c["settings"])
     return c
+
+
+def carregar_clinica_leitura(conn, clinic_id: UUID) -> dict:
+    """Versão em cache (TTL 5 min) para rotas de leitura — poupa ~200 ms por requisição."""
+    def _buscar() -> dict:
+        c = _cur(conn).execute("select * from clinics where id = %s", (clinic_id,)).fetchone()
+        if not c:
+            raise AgendaError("CLINICA_NAO_ENCONTRADA", "Clínica não encontrada.")
+        if c["status"] != "ativa":
+            raise AgendaError("CLINICA_SUSPENSA", "Esta clínica está suspensa.")
+        c["tz"] = ZoneInfo(c["timezone"])
+        c["regras"] = R.RegrasClinica.de_settings(c["settings"])
+        return c
+
+    return cache.memo(f"clinica_base:{clinic_id}", 300, _buscar)
 
 
 def _servico(conn, clinic_id, service_id) -> dict:
@@ -522,8 +537,10 @@ def detalhar(conn, clinic_id, appointment_id) -> dict:
 
 
 def listar(conn, clinic_id, inicio: datetime, fim: datetime, professional_id: UUID | None = None,
-           incluir_canceladas: bool = False) -> list[dict]:
-    carregar_clinica(conn, clinic_id)
+           incluir_canceladas: bool = False, clinica: dict | None = None) -> list[dict]:
+    c = clinica or carregar_clinica_leitura(conn, clinic_id)
+    inicio = _como_aware(inicio, c["tz"])
+    fim = _como_aware(fim, c["tz"])
     sql = _SELECT + " and a.starts_at < %s and a.ends_at > %s"
     params: list = [clinic_id, fim, inicio]
     if professional_id:

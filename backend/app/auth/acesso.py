@@ -10,13 +10,13 @@ ou para o super admin. Isso é conferido ANTES da rota rodar, para todas as rota
 from dataclasses import dataclass, field
 from uuid import UUID
 
-from fastapi import Depends, Request, Response
+from fastapi import Request, Response
 
 from app.agenda.erros import AgendaError
 from app.auth import supabase as sb
 from app.config import get_settings
 from app.core import cache
-from app.db import get_conn
+from app.db import abrir_conn
 
 COOKIE_ACESSO = "isis_at"
 COOKIE_RENOVACAO = "isis_rt"
@@ -80,8 +80,9 @@ def carregar_usuario(conn, user_id: str) -> Usuario:
                    foto_versao=r[5])
 
 
-def obter_usuario(request: Request, response: Response | None, conn, pode_renovar: bool = True) -> Usuario:
-    """Lê o crachá do cookie. Se venceu e der para renovar, renova e grava os cookies novos na resposta."""
+def obter_usuario(request: Request, response: Response | None, conn=None, pode_renovar: bool = True) -> Usuario:
+    """Lê o crachá do cookie. Se venceu e der para renovar, renova e grava os cookies novos na resposta.
+    Em cache hit, não pega conexão do pool."""
     token = request.cookies.get(COOKIE_ACESSO)
     renovacao = request.cookies.get(COOKIE_RENOVACAO)
     claims = None
@@ -101,7 +102,14 @@ def obter_usuario(request: Request, response: Response | None, conn, pode_renova
             raise AgendaError("NAO_AUTENTICADO", e.mensagem) from e
         gravar_cookies(response, nova)
         claims = sb.conferir_token(nova.access_token)
-    return cache.memo(f"usuario:{claims['sub']}", 30, lambda: carregar_usuario(conn, claims["sub"]))
+    chave = f"usuario:{claims['sub']}"
+    achado = cache.obter(chave)
+    if achado is not cache._VAZIO:
+        return achado
+    if conn is not None:
+        return cache.guardar(chave, 300, carregar_usuario(conn, claims["sub"]))
+    with abrir_conn(request) as c:
+        return cache.guardar(chave, 300, carregar_usuario(c, claims["sub"]))
 
 
 def _clinica_pedida(request: Request) -> UUID | None:
@@ -114,12 +122,12 @@ def _clinica_pedida(request: Request) -> UUID | None:
         raise AgendaError("CLINICA_NAO_ENCONTRADA", "Clínica não encontrada.") from e
 
 
-def acesso(request: Request, response: Response, conn=Depends(get_conn)) -> Usuario | None:
+def acesso(request: Request, response: Response) -> Usuario | None:
     """Dependência de TODAS as rotas do painel (colocada no router)."""
     if request.url.path.startswith(ROTAS_PUBLICAS):
         return None
     # A conexão de eventos (SSE) não consegue gravar cookie novo: se o crachá venceu, a tela renova e reconecta.
-    usuario = obter_usuario(request, response, conn, pode_renovar=not request.url.path.endswith("/events"))
+    usuario = obter_usuario(request, response, pode_renovar=not request.url.path.endswith("/events"))
     if usuario.trocar_senha:
         raise AgendaError("TROCAR_SENHA", "Troque a senha provisória antes de continuar.")
     clinic_id = _clinica_pedida(request)

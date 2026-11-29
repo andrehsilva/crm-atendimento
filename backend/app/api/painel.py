@@ -21,7 +21,7 @@ from app.agenda import servico
 from app.agenda.erros import AgendaError
 from app.config import get_settings
 from app.auth.acesso import acesso, exigir_admin_clinica, exigir_super_admin
-from app.db import get_conn
+from app.db import abrir_conn, get_conn
 from app.eventos import avisar, distribuidor
 from app import convenios, tratamentos
 from app.canais import whatsapp
@@ -44,31 +44,96 @@ def _cur(conn):
 # Clínica
 # ---------------------------------------------------------------------------
 @router.get("/clinics/{clinic_id}", summary="Dados da clínica")
-def clinica(clinic_id: UUID, conn: Conn = Depends(get_conn)):
-    # Etapa 32: pedido em toda tela e quase não muda; qualquer gravação limpa o cache (app/core/cache.py)
-    return cache.memo(f"clinica:{clinic_id}", 30, lambda: _dados_da_clinica(conn, clinic_id))
+def clinica(clinic_id: UUID, request: Request):
+    # Pedido em toda tela e quase não muda; cache hit não toca no pool de conexões.
+    chave = f"clinica:{clinic_id}"
+    achado = cache.obter(chave)
+    if achado is not cache._VAZIO:
+        return achado
+    with abrir_conn(request) as conn:
+        dados = _dados_da_clinica(conn, clinic_id)
+    return cache.guardar(chave, 300, dados)
+
+
+def _resolver_ia(provider, model, key_cipher, usa_plataforma) -> tuple[bool, bool]:
+    """Devolve (ia_ativa, usa_chave_propria) com a mesma regra de `ia.config_da_clinica`, sem ir ao banco."""
+    if key_cipher is not None and provider in ia.PROVEDORES:
+        try:
+            chave = ia.decifrar(key_cipher)
+        except ia.ChaveMestraAusente:
+            chave = None
+        if chave:
+            return True, True
+    return (ia.da_plataforma() is not None, False) if usa_plataforma else (False, False)
+
+
+def _pendencias_de(c: dict, ia_ativa: bool, ia_propria: bool) -> list[str]:
+    cfg = c["settings"] or {}
+    pend: list[str] = []
+    if not (bool((c["name"] or "").strip()) and bool((c["address"] or "").strip())
+            and bool(cfg.get("telefone_urgencia")) and bool(cfg.get("segmento"))):
+        pend.append("Dados da clínica")
+    if not (bool((cfg.get("nome_assistente") or "").strip()) and bool(cfg.get("tratamento"))):
+        pend.append("Assistente")
+    if not (cfg.get("cor") or cfg.get("aparencia_confirmada")):
+        pend.append("Aparência")
+    if not c["tem_horarios"]:
+        pend.append("Horários")
+    if not c["tem_equipe"]:
+        pend.append("Serviços e equipe")
+    if not ia_ativa or (ia_propria and not c["ia_verificada"]):
+        pend.append("Inteligência artificial")
+    return pend
 
 
 def _dados_da_clinica(conn, clinic_id: UUID) -> dict:
-    c = servico.carregar_clinica(conn, clinic_id)
-    horario = _cur(conn).execute(
-        "select weekday, start_time, end_time from clinic_hours where clinic_id = %s and enabled order by weekday",
+    """1 ida ao banco (antes eram ~14 queries sequenciais)."""
+    c = _cur(conn).execute(
+        """select c.id, c.name, c.phone, c.slug, c.timezone, c.address, c.status, c.settings,
+                  c.apresentacao, c.pergunte_liberado, (c.configurada_em is not null) as configurada,
+                  coalesce((select json_agg(json_build_object(
+                      'weekday', weekday,
+                      'start_time', to_char(start_time, 'HH24:MI:SS'),
+                      'end_time', to_char(end_time, 'HH24:MI:SS')
+                    ) order by weekday) from clinic_hours where clinic_id = c.id and enabled), '[]'::json) as horario,
+                  coalesce((select json_agg(json_build_object(
+                      'weekday', weekday,
+                      'start_time', to_char(start_time, 'HH24:MI:SS'),
+                      'end_time', to_char(end_time, 'HH24:MI:SS')
+                    )) from clinic_breaks where clinic_id = c.id), '[]'::json) as pausas,
+                  (select (extract(epoch from updated_at) * 1000)::bigint from clinic_logos where clinic_id = c.id) as logo_versao,
+                  exists(select 1 from clinic_hours where clinic_id = c.id) as tem_horarios,
+                  exists(select 1 from professional_services ps
+                         join professionals p on p.id = ps.professional_id and p.active
+                         join services s on s.id = ps.service_id and s.active
+                         where ps.clinic_id = c.id) as tem_equipe,
+                  ca.provider as ia_provider, ca.model as ia_model, ca.key_cipher as ia_key_cipher,
+                  ca.usa_plataforma as ia_usa_plataforma, (ca.verificada_em is not null) as ia_verificada,
+                  ca.teto_mensal_usd,
+                  coalesce((select sum(ar.custo_usd) from agent_runs ar
+                            where ar.clinic_id = c.id
+                              and ar.created_at >= date_trunc('month', now() at time zone c.timezone) at time zone c.timezone), 0) as gasto_mes_usd
+           from clinics c
+           left join clinic_ai ca on ca.clinic_id = c.id
+           where c.id = %s""",
         (clinic_id,),
-    ).fetchall()
-    pausas = _cur(conn).execute(
-        "select weekday, start_time, end_time from clinic_breaks where clinic_id = %s", (clinic_id,)
-    ).fetchall()
+    ).fetchone()
+    if not c:
+        raise AgendaError("CLINICA_NAO_ENCONTRADA", "Clínica não encontrada.")
+    if c["status"] != "ativa":
+        raise AgendaError("CLINICA_SUSPENSA", "Esta clínica está suspensa.")
+    ia_ativa, ia_propria = _resolver_ia(c["ia_provider"], c["ia_model"], c["ia_key_cipher"], c["ia_usa_plataforma"])
     return {
         "id": c["id"], "name": c["name"], "phone": c["phone"], "slug": c["slug"], "timezone": c["timezone"],
-        "address": c["address"], "horario": horario, "pausas": pausas,
+        "address": c["address"], "horario": c["horario"], "pausas": c["pausas"],
         "segmento": segmentos.segmento_de(c["settings"]).codigo, "termos": segmentos.termos(c["settings"]),
-        "cor": aparencia.cor_da_clinica(c["settings"]), "logo_versao": aparencia.versao_da_logo(conn, clinic_id),
-        "ia_ativa": ia.config_da_clinica(conn, clinic_id) is not None,
+        "cor": aparencia.cor_da_clinica(c["settings"]), "logo_versao": c["logo_versao"],
+        "ia_ativa": ia_ativa,
         "nome_assistente": (c["settings"] or {}).get("nome_assistente") or "Ísis",
         "pausada_whatsapp": isis_pausada_no_whatsapp(c),  # D79
         # 10C: sem concluir, o painel mostra só os "Primeiros passos"; depois, o que faltar vira aviso (D54)
-        "configurada": inicial.concluida(conn, clinic_id), "pendencias": inicial.pendencias(conn, clinic_id),
-        "uso_ia": uso_ia.situacao(conn, clinic_id),  # 10B: aviso aos 80%, pausa aos 100%
+        "configurada": bool(c["configurada"]), "pendencias": _pendencias_de(c, ia_ativa, ia_propria),
+        "uso_ia": uso_ia.montar_situacao(c["gasto_mes_usd"], c["teto_mensal_usd"]),  # 10B: aviso aos 80%, pausa aos 100%
         "apresentacao": bool(c["apresentacao"]),
         "pergunte_liberado": bool(c["pergunte_liberado"]),  # D121: o admin geral libera por clínica
     }
@@ -93,68 +158,75 @@ def lista_segmentos():
 @router.get("/clinics/{clinic_id}/dashboard", summary="Resumo do dia")
 def dashboard(clinic_id: UUID, profissional: UUID | None = None, conn: Conn = Depends(get_conn)):
     """`profissional`: só a agenda daquela pessoa (consultas de hoje, confirmadas, pendentes).
-    Conversas com a equipe, leads parados, fila de mensagens e aniversariantes continuam da clínica toda."""
-    c = servico.carregar_clinica(conn, clinic_id)
-    if profissional and not conn.execute("select 1 from professionals where clinic_id = %s and id = %s",
-                                         (clinic_id, profissional)).fetchone():
-        raise AgendaError("PROFISSIONAL_NAO_ENCONTRADO", "Profissional não encontrado.")
+    Conversas com a equipe, leads parados, fila de mensagens e aniversariantes continuam da clínica toda.
+    Consolidado em 1 única ida ao banco."""
+    c = servico.carregar_clinica_leitura(conn, clinic_id)
     hoje = datetime.now(c["tz"]).date()
     ini = datetime.combine(hoje, datetime.min.time(), tzinfo=c["tz"])
-    consultas = servico.listar(conn, clinic_id, ini, ini + timedelta(days=1), professional_id=profissional)
+    fim = ini + timedelta(days=1)
     parado_horas = 24
-    r = conn.execute(
+    r = _cur(conn).execute(
         """select
+             (%(prof)s::uuid is null or exists(select 1 from professionals where clinic_id = %(c)s and id = %(prof)s::uuid)) as prof_ok,
+             coalesce((select json_agg(json_build_object(
+                 'id', a.id, 'status', a.status, 'source', a.source, 'starts_at', a.starts_at, 'ends_at', a.ends_at,
+                 'cancel_reason', a.cancel_reason, 'rescheduled_from_id', a.rescheduled_from_id,
+                 'patient_id', a.patient_id, 'paciente', p.name, 'telefone', p.phone,
+                 'professional_id', a.professional_id, 'profissional', pr.name, 'cor', pr.color,
+                 'service_id', a.service_id, 'procedimento', s.name, 'treatment_id', a.treatment_id
+               ) order by a.starts_at)
+               from appointments a
+               join patients p on p.id = a.patient_id
+               join professionals pr on pr.id = a.professional_id
+               join services s on s.id = a.service_id
+               where a.clinic_id = %(c)s and a.starts_at < %(fim)s and a.ends_at > %(ini)s
+                 and a.status <> 'cancelada'
+                 and (%(prof)s::uuid is null or a.professional_id = %(prof)s::uuid)), '[]'::json) as consultas_hoje,
              (select count(*) from conversations cv join patients p on p.id = cv.patient_id and p.clinic_id = cv.clinic_id
                 where cv.clinic_id = %(c)s and cv.status = 'humano'
                   and (not p.ia_bloqueada or (select m.direction from messages m where m.conversation_id = cv.id
-                                                and m.clinic_id = cv.clinic_id order by m.created_at desc limit 1) = 'in')),
+                                                and m.clinic_id = cv.clinic_id order by m.created_at desc limit 1) = 'in')) as precisando_humano,
              (select count(*) from patients where clinic_id = %(c)s and crm_stage = 'novo_contato'
-                and archived_at is null and last_activity_at < now() - make_interval(hours => %(h)s)),
-             (select count(*) from outbound_messages where clinic_id = %(c)s and status = 'agendada')""",
-        {"c": clinic_id, "h": parado_horas},
+                and archived_at is null and last_activity_at < now() - make_interval(hours => %(h)s)) as leads_parados,
+             (select count(*) from outbound_messages where clinic_id = %(c)s and status = 'agendada') as mensagens_na_fila,
+             coalesce((select json_agg(row_to_json(t)) from (
+                select p.id, p.name, p.phone, cv.channel, cv.last_message_at,
+                       (select m.content from messages m where m.conversation_id = cv.id and m.clinic_id = cv.clinic_id
+                        order by m.created_at desc limit 1) as ultima_mensagem
+                from conversations cv join patients p on p.id = cv.patient_id and p.clinic_id = cv.clinic_id
+                where cv.clinic_id = %(c)s and cv.status = 'humano'
+                  and (not p.ia_bloqueada or (select m.direction from messages m where m.conversation_id = cv.id
+                                                and m.clinic_id = cv.clinic_id order by m.created_at desc limit 1) = 'in')
+                order by cv.last_message_at limit 50) t), '[]'::json) as esperando,
+             coalesce((select json_agg(row_to_json(t)) from (
+                select id, name, phone, last_event, last_activity_at from patients
+                where clinic_id = %(c)s and crm_stage = 'novo_contato' and archived_at is null
+                  and last_activity_at < now() - make_interval(hours => %(h)s)
+                order by last_activity_at limit 50) t), '[]'::json) as parados,
+             coalesce((select json_agg(row_to_json(t)) from (
+                select o.id, o.kind, o.body, o.scheduled_for, o.attempts, o.error, p.name as paciente, p.phone
+                from outbound_messages o join patients p on p.id = o.patient_id and p.clinic_id = o.clinic_id
+                where o.clinic_id = %(c)s and o.status = 'agendada' order by o.scheduled_for limit 50) t), '[]'::json) as fila,
+             coalesce((select json_agg(row_to_json(t)) from (
+                select id, name, phone from patients where clinic_id = %(c)s and birth_date is not null
+                  and extract(month from birth_date) = %(mes)s and extract(day from birth_date) = %(dia)s order by name) t), '[]'::json) as aniversariantes""",
+        {"c": clinic_id, "prof": profissional, "ini": ini, "fim": fim, "h": parado_horas, "mes": hoje.month, "dia": hoje.day},
     ).fetchone()
-    # Listas por trás de cada indicador (o painel mostra ao clicar no card)
-    esperando = _cur(conn).execute(
-        """select p.id, p.name, p.phone, cv.channel, cv.last_message_at,
-                  (select m.content from messages m where m.conversation_id = cv.id and m.clinic_id = cv.clinic_id
-                   order by m.created_at desc limit 1) as ultima_mensagem
-           from conversations cv join patients p on p.id = cv.patient_id and p.clinic_id = cv.clinic_id
-           where cv.clinic_id = %s and cv.status = 'humano'
-             and (not p.ia_bloqueada or (select m.direction from messages m where m.conversation_id = cv.id
-                                           and m.clinic_id = cv.clinic_id order by m.created_at desc limit 1) = 'in')
-           order by cv.last_message_at limit 50""",
-        (clinic_id,),
-    ).fetchall()
-    parados = _cur(conn).execute(
-        """select id, name, phone, last_event, last_activity_at from patients
-           where clinic_id = %s and crm_stage = 'novo_contato' and archived_at is null
-             and last_activity_at < now() - make_interval(hours => %s)
-           order by last_activity_at limit 50""",
-        (clinic_id, parado_horas),
-    ).fetchall()
-    fila = _cur(conn).execute(
-        """select o.id, o.kind, o.body, o.scheduled_for, o.attempts, o.error, p.name as paciente, p.phone
-           from outbound_messages o join patients p on p.id = o.patient_id and p.clinic_id = o.clinic_id
-           where o.clinic_id = %s and o.status = 'agendada' order by o.scheduled_for limit 50""",
-        (clinic_id,),
-    ).fetchall()
-    aniversariantes = _cur(conn).execute(
-        """select id, name, phone from patients where clinic_id = %s and birth_date is not null
-           and extract(month from birth_date) = %s and extract(day from birth_date) = %s order by name""",
-        (clinic_id, hoje.month, hoje.day),
-    ).fetchall()
+    if not r["prof_ok"]:
+        raise AgendaError("PROFISSIONAL_NAO_ENCONTRADO", "Profissional não encontrado.")
+    consultas = r["consultas_hoje"]
     return {
         "hoje": hoje,
         "consultas_hoje": consultas,
         "confirmadas": sum(1 for x in consultas if x["status"] in ("confirmada", "realizada")),
         "pendentes": sum(1 for x in consultas if x["status"] == "agendada"),
-        "precisando_humano": r[0],
-        "leads_parados": r[1],
-        "mensagens_na_fila": r[2],
-        "esperando": esperando,
-        "parados": parados,
-        "fila": fila,
-        "aniversariantes": aniversariantes,
+        "precisando_humano": r["precisando_humano"],
+        "leads_parados": r["leads_parados"],
+        "mensagens_na_fila": r["mensagens_na_fila"],
+        "esperando": r["esperando"],
+        "parados": r["parados"],
+        "fila": r["fila"],
+        "aniversariantes": r["aniversariantes"],
     }
 
 
@@ -163,36 +235,58 @@ def dashboard(clinic_id: UUID, profissional: UUID | None = None, conn: Conn = De
 # ---------------------------------------------------------------------------
 @router.get("/clinics/{clinic_id}/kanban", summary="Cards do CRM por coluna")
 def kanban(clinic_id: UUID, conn: Conn = Depends(get_conn)):
-    servico.carregar_clinica(conn, clinic_id)
+    servico.carregar_clinica_leitura(conn, clinic_id)
+    agora = relogio.agora()
     cards = _cur(conn).execute(
-        """select p.id, p.name, p.phone, p.crm_stage, p.stage_changed_at, p.last_event, p.last_activity_at, p.created_at,
-                  p.ia_bloqueada,
-                  coalesce(bool_or(cv.status = 'humano'), false) as atendimento_manual,
-                  (select count(*) from appointments a where a.patient_id = p.id and a.status = 'realizada') > 0 as recorrente,
-                  prox.id as consulta_id, prox.starts_at as proxima_consulta, prox.procedimento,
-                  (select (extract(epoch from f.updated_at) * 1000)::bigint from patient_photos f where f.patient_id = p.id) as foto_versao
+        """with ap_real as (
+             select patient_id, count(*)::int as realizadas
+             from appointments where clinic_id = %(c)s and status = 'realizada'
+             group by patient_id
+           ),
+           prox as (
+             select distinct on (a.patient_id) a.patient_id, a.id as consulta_id, a.starts_at as proxima_consulta, s.name as procedimento
+             from appointments a join services s on s.id = a.service_id
+             where a.clinic_id = %(c)s and a.status in ('agendada', 'confirmada') and a.starts_at > %(agora)s
+             order by a.patient_id, a.starts_at
+           ),
+           conv as (
+             select patient_id, bool_or(status = 'humano') as atendimento_manual
+             from conversations where clinic_id = %(c)s
+             group by patient_id
+           ),
+           trat as (
+             select t.patient_id,
+                    json_agg(json_build_object('status', t.status, 'procedimento', s.name,
+                                               'motivo_espera', t.motivo_espera, 'motivo_texto', t.motivo_texto)
+                             order by t.created_at) as abertos
+             from treatments t join services s on s.id = t.service_id
+             where t.clinic_id = %(c)s and t.status = any(%(abertos)s)
+             group by t.patient_id
+           )
+           select p.id, p.name, p.phone, p.crm_stage, p.stage_changed_at, p.last_event, p.last_activity_at, p.created_at,
+                  p.ia_bloqueada, p.convenio as _convenio, ci.name as _nome_convenio,
+                  coalesce(conv.atendimento_manual, false) as atendimento_manual,
+                  coalesce(ap_real.realizadas, 0) as _realizadas,
+                  coalesce(ap_real.realizadas, 0) > 0 as recorrente,
+                  prox.consulta_id, prox.proxima_consulta, prox.procedimento,
+                  (extract(epoch from f.updated_at) * 1000)::bigint as foto_versao,
+                  coalesce(trat.abertos, '[]'::json) as _abertos
            from patients p
-           left join conversations cv on cv.patient_id = p.id
-           left join lateral (
-             select a.id, a.starts_at, s.name as procedimento from appointments a join services s on s.id = a.service_id
-             where a.patient_id = p.id and a.status in ('agendada', 'confirmada') and a.starts_at > %s
-             order by a.starts_at limit 1
-           ) prox on true
-           where p.clinic_id = %s and p.archived_at is null
-           group by p.id, prox.id, prox.starts_at, prox.procedimento
+           left join conv on conv.patient_id = p.id
+           left join ap_real on ap_real.patient_id = p.id
+           left join prox on prox.patient_id = p.id
+           left join trat on trat.patient_id = p.id
+           left join patient_photos f on f.patient_id = p.id
+           left join clinic_insurances ci on ci.id = p.insurance_id and ci.clinic_id = p.clinic_id
+           where p.clinic_id = %(c)s and p.archived_at is null
            order by p.last_activity_at desc""",
-        (relogio.agora(), clinic_id),
+        {"c": clinic_id, "agora": agora, "abertos": list(tratamentos.ABERTOS)},
     ).fetchall()
-    _com_tags(conn, clinic_id, cards)
+    for x in cards:
+        x["tags"] = tratamentos.montar_tags(
+            x.pop("_realizadas"), x.pop("_abertos"), x.pop("_convenio"), x.pop("_nome_convenio")
+        )
     return {"colunas": list(crm.ETAPAS), "cards": cards}
-
-
-def _com_tags(conn, clinic_id: UUID, linhas: list[dict]) -> list[dict]:
-    """Etapa 21 (RN-TR-11, D90): tags automáticas — Novo · Recorrente · Em tratamento · Aguardando."""
-    t = tratamentos.tags(conn, clinic_id, [x["id"] for x in linhas])
-    for x in linhas:
-        x["tags"] = t.get(x["id"], [])
-    return linhas
 
 
 class MudancaEtapa(BaseModel):
@@ -215,30 +309,74 @@ def mover_card(clinic_id: UUID, patient_id: UUID, body: MudancaEtapa, conn: Conn
 @router.get("/clinics/{clinic_id}/patients", summary="Pacientes e contatos")
 def pacientes(clinic_id: UUID, busca: str | None = None, arquivados: bool = False, blacklist: bool = False,
               conn: Conn = Depends(get_conn)):
-    clinica = servico.carregar_clinica(conn, clinic_id)
+    clinica = servico.carregar_clinica_leitura(conn, clinic_id)
     agora = relogio.agora()
     meses = int(automacoes.config(clinica["settings"])["retorno_meses"] or 6)
-    sql = """select p.id, p.name, p.phone, p.birth_date, p.origin, p.crm_stage, p.created_at, p.drive_url,
-                    p.convenio, p.insurance_id, p.archived_at as arquivado_em, p.ia_bloqueada, p.optout_disparos,
-                    exists(select 1 from appointments a where a.patient_id = p.id) as tem_consultas,
-                    (select count(*) from patient_notes n where n.patient_id = p.id) as notas,
-                    pr.name as dentista_referencia,
-                    (select max(starts_at) from appointments a where a.patient_id = p.id and a.status = 'realizada') as ultima_consulta,
-                    (select min(starts_at) from appointments a where a.patient_id = p.id
-                       and a.status in ('agendada','confirmada') and a.starts_at > %s) as proxima_consulta,
-                    (select (extract(epoch from f.updated_at) * 1000)::bigint from patient_photos f where f.patient_id = p.id) as foto_versao
-             from patients p left join professionals pr on pr.id = p.preferred_professional_id
-             where p.clinic_id = %s"""
-    # Etapa 29 (D112): arquivados ficam fora da lista; o filtro "arquivados" mostra só eles
-    sql += " and p.archived_at is not null" if arquivados else " and p.archived_at is null"
+    filtros = ["p.clinic_id = %(c)s", "p.archived_at is not null" if arquivados else "p.archived_at is null"]
+    params: dict = {"c": clinic_id, "agora": agora, "abertos": list(tratamentos.ABERTOS)}
     if blacklist:
-        sql += " and p.ia_bloqueada"
-    params: list = [agora, clinic_id]
+        filtros.append("p.ia_bloqueada")
     if busca:
-        sql += " and (p.name ilike %s or p.phone like %s)"
-        params += [f"%{busca}%", f"%{''.join(ch for ch in busca if ch.isdigit()) or busca}%"]
-    linhas = _com_tags(conn, clinic_id, _cur(conn).execute(sql + " order by p.name nulls last limit 500", params).fetchall())
+        filtros.append("(p.name ilike %(busca_nome)s or p.phone like %(busca_tel)s)")
+        params["busca_nome"] = f"%{busca}%"
+        params["busca_tel"] = f"%{''.join(ch for ch in busca if ch.isdigit()) or busca}%"
+    where = " and ".join(filtros)
+    sql = f"""with alvo as (
+                select p.id, p.name, p.phone, p.birth_date, p.origin, p.crm_stage, p.created_at, p.drive_url,
+                       p.convenio, p.insurance_id, p.archived_at as arquivado_em, p.ia_bloqueada, p.optout_disparos,
+                       p.preferred_professional_id, p.clinic_id
+                from patients p
+                where {where}
+                order by p.name nulls last limit 500
+              ),
+              ap_stats as (
+                select a.patient_id,
+                       true as tem_consultas,
+                       count(*) filter (where a.status = 'realizada')::int as realizadas,
+                       max(a.starts_at) filter (where a.status = 'realizada') as ultima_consulta,
+                       min(a.starts_at) filter (where a.status in ('agendada', 'confirmada') and a.starts_at > %(agora)s) as proxima_consulta
+                from appointments a
+                where a.clinic_id = %(c)s and a.patient_id in (select id from alvo)
+                group by a.patient_id
+              ),
+              notas_cnt as (
+                select n.patient_id, count(*)::int as notas
+                from patient_notes n
+                where n.clinic_id = %(c)s and n.patient_id in (select id from alvo)
+                group by n.patient_id
+              ),
+              trat as (
+                select t.patient_id,
+                       json_agg(json_build_object('status', t.status, 'procedimento', s.name,
+                                                  'motivo_espera', t.motivo_espera, 'motivo_texto', t.motivo_texto)
+                                order by t.created_at) as abertos
+                from treatments t join services s on s.id = t.service_id
+                where t.clinic_id = %(c)s and t.status = any(%(abertos)s) and t.patient_id in (select id from alvo)
+                group by t.patient_id
+              )
+              select p.id, p.name, p.phone, p.birth_date, p.origin, p.crm_stage, p.created_at, p.drive_url,
+                     p.convenio, p.insurance_id, p.arquivado_em, p.ia_bloqueada, p.optout_disparos,
+                     coalesce(ap.tem_consultas, false) as tem_consultas,
+                     coalesce(ap.realizadas, 0) as _realizadas,
+                     coalesce(nc.notas, 0) as notas,
+                     pr.name as dentista_referencia,
+                     ap.ultima_consulta, ap.proxima_consulta,
+                     (extract(epoch from f.updated_at) * 1000)::bigint as foto_versao,
+                     coalesce(trat.abertos, '[]'::json) as _abertos,
+                     ci.name as _nome_convenio
+              from alvo p
+              left join professionals pr on pr.id = p.preferred_professional_id
+              left join ap_stats ap on ap.patient_id = p.id
+              left join notas_cnt nc on nc.patient_id = p.id
+              left join trat on trat.patient_id = p.id
+              left join patient_photos f on f.patient_id = p.id
+              left join clinic_insurances ci on ci.id = p.insurance_id and ci.clinic_id = p.clinic_id
+              order by p.name nulls last"""
+    linhas = _cur(conn).execute(sql, params).fetchall()
     for x in linhas:
+        x["tags"] = tratamentos.montar_tags(
+            x.pop("_realizadas"), x.pop("_abertos"), x["convenio"], x.pop("_nome_convenio")
+        )
         calc = automacoes.calcular_retorno(
             x["ultima_consulta"], x["proxima_consulta"], agora=agora, tz=clinica["tz"],
             meses=meses, optout=bool(x.pop("optout_disparos", False)),

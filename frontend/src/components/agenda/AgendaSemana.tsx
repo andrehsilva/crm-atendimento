@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, Move } from 'lucide-react'
 import { api, type Consulta, type StatusConsulta } from '../../lib/api'
 import { useClinica } from '../../lib/clinica'
@@ -106,6 +106,7 @@ export function AgendaSemana({
   const consultas = useQuery({
     queryKey: ['agenda', clinica.id, segunda],
     queryFn: () => api.get<Consulta[]>(`/clinics/${clinica.id}/appointments?de=${segunda}T00:00:00&ate=${somarDias(segunda, 7)}T00:00:00`),
+    placeholderData: keepPreviousData,
   })
 
   // Sino → "Ísis marcou…": vai para o dia (visão Dia, sem mudar a preferência salva) e abre a consulta.

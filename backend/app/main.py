@@ -1,6 +1,7 @@
 """Ponto de entrada do backend. Rode com: uv run uvicorn app.main:app --reload"""
 
 import os
+import re
 import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -56,12 +57,29 @@ app.add_middleware(
 )
 
 
+_OPERACIONAL_RE = re.compile(
+    r"^/api/(?:web/|clinics/[^/]+/(?:appointments|patients|conversations|notificacoes|tratamentos|campanhas|relatorios|pergunte|outbound|observacoes)(?:/|$))"
+)
+_CLINICA_RE = re.compile(r"^/api/clinics/([^/]+)/(?:config|whatsapp|canais|logo|primeiros-passos|site|ia|uso-ia|mensagens|professionals|services)(?:/|$)")
+
+
+def _invalidar_cache_da_rota(caminho: str) -> None:
+    """Gravações operacionais (agenda, chat, pacientes, notificações) não alteram usuário nem config da clínica."""
+    if _OPERACIONAL_RE.match(caminho):
+        return
+    if m := _CLINICA_RE.match(caminho):
+        cid = m.group(1)
+        cache.invalidar(f"clinica:{cid}", f"clinica_base:{cid}", f"cadastros:{cid}", "clinicas:")
+        return
+    cache.limpar()
+
+
 @app.middleware("http")
 async def gravou_limpa_cache(request: Request, call_next):
-    """Etapa 32: qualquer gravação do painel ou do admin limpa o cache curto (quem está logado, dados da clínica)."""
+    """Qualquer gravação de configuração/acesso limpa só o trecho afetado do cache curto."""
     resposta = await call_next(request)
     if request.method not in ("GET", "HEAD", "OPTIONS") and not request.url.path.startswith("/webhooks/"):
-        cache.limpar()
+        _invalidar_cache_da_rota(request.url.path)
     return resposta
 
 

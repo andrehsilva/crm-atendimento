@@ -16,7 +16,7 @@ from app.core import cache
 from app.agenda import servico
 from app.agenda.erros import AgendaError
 from app.auth.acesso import acesso, usuario_da_requisicao
-from app.db import get_conn
+from app.db import abrir_conn, get_conn
 
 router = APIRouter(prefix="/api", tags=["agenda"], dependencies=[Depends(acesso)])  # login obrigatório (7A)
 
@@ -24,36 +24,55 @@ Conn = psycopg.Connection
 
 
 @router.get("/clinics", summary="Clínicas que o usuário logado pode ver (super admin: todas)")
-def listar_clinicas(request: Request, conn: Conn = Depends(get_conn)):
+def listar_clinicas(request: Request):
     u = usuario_da_requisicao(request)
-    return cache.memo(f"clinicas:{u.id}", 30, lambda: conn.cursor(row_factory=dict_row).execute(
-        """select id, name, phone, slug, timezone, status, apresentacao from clinics
-           where %s or id = any(%s) order by apresentacao desc, name""",
-        (u.super_admin, list(u.clinicas)),
-    ).fetchall())
+    chave = f"clinicas:{u.id}"
+    achado = cache.obter(chave)
+    if achado is not cache._VAZIO:
+        return achado
+    with abrir_conn(request) as conn:
+        dados = conn.cursor(row_factory=dict_row).execute(
+            """select id, name, phone, slug, timezone, status, apresentacao from clinics
+               where %s or id = any(%s) order by apresentacao desc, name""",
+            (u.super_admin, list(u.clinicas)),
+        ).fetchall()
+    return cache.guardar(chave, 300, dados)
 
 
 @router.get("/clinics/{clinic_id}/cadastros", summary="Profissionais e procedimentos da clínica")
-def cadastros(clinic_id: UUID, conn: Conn = Depends(get_conn)):
-    return cache.memo(f"cadastros:{clinic_id}", 30, lambda: _cadastros(conn, clinic_id))
+def cadastros(clinic_id: UUID, request: Request):
+    chave = f"cadastros:{clinic_id}"
+    achado = cache.obter(chave)
+    if achado is not cache._VAZIO:
+        return achado
+    with abrir_conn(request) as conn:
+        dados = _cadastros(conn, clinic_id)
+    return cache.guardar(chave, 300, dados)
 
 
 def _cadastros(conn, clinic_id: UUID) -> dict:
-    servico.carregar_clinica(conn, clinic_id)
-    cur = conn.cursor(row_factory=dict_row)
-    profs = cur.execute(
-        """select p.id, p.name, p.specialty, p.color,
-                  coalesce(array_agg(ps.service_id) filter (where ps.service_id is not null), '{}') as service_ids
-           from professionals p left join professional_services ps on ps.professional_id = p.id
-           where p.clinic_id = %s and p.active group by p.id order by p.name""",
+    """1 ida ao banco: valida a clínica e traz profissionais + procedimentos em JSON."""
+    r = conn.cursor(row_factory=dict_row).execute(
+        """select c.status,
+                  coalesce((select json_agg(json_build_object(
+                      'id', p.id, 'name', p.name, 'specialty', p.specialty, 'color', p.color,
+                      'service_ids', coalesce((select array_agg(ps.service_id) from professional_services ps
+                                               where ps.professional_id = p.id), '{}'::uuid[])
+                    ) order by p.name)
+                    from professionals p where p.clinic_id = c.id and p.active), '[]'::json) as profissionais,
+                  coalesce((select json_agg(json_build_object(
+                      'id', s.id, 'name', s.name, 'description', s.description, 'duration_min', s.duration_min,
+                      'price_cents', s.price_cents, 'bookable_by_ai', s.bookable_by_ai
+                    ) order by s.name)
+                    from services s where s.clinic_id = c.id and s.active), '[]'::json) as procedimentos
+           from clinics c where c.id = %s""",
         (clinic_id,),
-    ).fetchall()
-    servs = cur.execute(
-        """select id, name, description, duration_min, price_cents, bookable_by_ai
-           from services where clinic_id = %s and active order by name""",
-        (clinic_id,),
-    ).fetchall()
-    return {"profissionais": profs, "procedimentos": servs}
+    ).fetchone()
+    if not r:
+        raise AgendaError("CLINICA_NAO_ENCONTRADA", "Clínica não encontrada.")
+    if r["status"] != "ativa":
+        raise AgendaError("CLINICA_SUSPENSA", "Esta clínica está suspensa.")
+    return {"profissionais": r["profissionais"], "procedimentos": r["procedimentos"]}
 
 
 @router.get("/clinics/{clinic_id}/availability", summary="Horários livres para um procedimento")

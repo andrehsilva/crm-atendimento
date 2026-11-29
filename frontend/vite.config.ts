@@ -5,6 +5,18 @@ import tailwindcss from '@tailwindcss/vite'
 // Durante o desenvolvimento, chamadas a /api e /health vão para o backend (porta 8000).
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return
+          if (id.includes('lucide-react')) return 'vendor-icons'
+          if (id.includes('@tanstack')) return 'vendor-query'
+          if (id.includes('react-router') || id.includes('/react/') || id.includes('/react-dom/')) return 'vendor-react'
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     proxy: {

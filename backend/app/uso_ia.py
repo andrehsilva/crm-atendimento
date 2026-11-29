@@ -51,16 +51,29 @@ def cotacao(conn) -> Decimal | None:
     return conn.execute("select cotacao_brl from platform_settings where id = 1").fetchone()[0]
 
 
-def situacao(conn, clinic_id: UUID) -> dict:
-    """Gasto do mês x teto. nivel: "ok", "aviso" (≥ 80%) ou "pausada" (≥ 100%)."""
-    gasto = conn.execute("select coalesce(sum(custo_usd), 0) from agent_runs where clinic_id = %s and created_at >= %s",
-                         (clinic_id, _inicio_do_mes(conn, clinic_id))).fetchone()[0]
-    r = conn.execute("select teto_mensal_usd from clinic_ai where clinic_id = %s", (clinic_id,)).fetchone()
-    teto = r[0] if r else None
+def montar_situacao(gasto, teto) -> dict:
+    """Monta o resumo do teto mensal a partir dos valores já buscados no banco."""
+    gasto = gasto or 0
     pct = float(gasto / teto * 100) if teto else None
     nivel = "ok" if pct is None or pct < AVISO_PCT else ("aviso" if pct < 100 else "pausada")
     return {"gasto_usd": float(gasto), "teto_usd": float(teto) if teto else None,
             "pct": round(pct, 1) if pct is not None else None, "nivel": nivel}
+
+
+def situacao(conn, clinic_id: UUID) -> dict:
+    """Gasto do mês x teto em 1 ida ao banco. nivel: "ok", "aviso" (≥ 80%) ou "pausada" (≥ 100%)."""
+    r = conn.execute(
+        """select coalesce((select sum(ar.custo_usd) from agent_runs ar
+                             where ar.clinic_id = c.id
+                               and ar.created_at >= date_trunc('month', now() at time zone c.timezone) at time zone c.timezone), 0),
+                  ca.teto_mensal_usd
+           from clinics c left join clinic_ai ca on ca.clinic_id = c.id
+           where c.id = %s""",
+        (clinic_id,),
+    ).fetchone()
+    if not r:
+        return montar_situacao(0, None)
+    return montar_situacao(r[0], r[1])
 
 
 def pausada(conn, clinic_id: UUID) -> bool:

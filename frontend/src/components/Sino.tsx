@@ -62,7 +62,8 @@ export function Sino() {
   const q = useQuery({
     queryKey: ['notificacoes', clinica.id],
     queryFn: () => api.get<Notificacoes>(base),
-    refetchInterval: 60_000, // o tempo real cobre quase tudo; isto pega o resto (ex.: gasto da IA)
+    refetchInterval: 120_000, // o tempo real (SSE) cobre quase tudo; isto pega o resto (ex.: gasto da IA)
+    refetchIntervalInBackground: false,
   })
   const dados = q.data
   const contador = dados?.contador ?? 0

@@ -1,7 +1,7 @@
 // Etapa 33: agenda no celular — a lista de UM dia (abre em hoje), com setas para trocar de dia.
 // Usa a mesma busca da agenda da semana (mesma chave), então o tempo real e o cache valem igual.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { CalendarDays, ChevronLeft, ChevronRight, Inbox } from 'lucide-react'
 import { api, type Consulta } from '../../lib/api'
 import { useClinica } from '../../lib/clinica'
@@ -30,6 +30,7 @@ export function AgendaDia({ onConsulta, ir, onIrFeito }: {
   const q = useQuery({
     queryKey: ['agenda', clinica.id, segunda],
     queryFn: () => api.get<Consulta[]>(`/clinics/${clinica.id}/appointments?de=${segunda}T00:00:00&ate=${somarDias(segunda, 7)}T00:00:00`),
+    placeholderData: keepPreviousData,
   })
 
   useEffect(() => {

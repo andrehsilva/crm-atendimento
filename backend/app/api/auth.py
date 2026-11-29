@@ -60,8 +60,8 @@ def entrar(body: Login, response: Response, conn=Depends(get_conn)):
 
 
 @router.get("/me", summary="Quem está logado")
-def quem_sou(request: Request, response: Response, conn=Depends(get_conn)):
-    return A.obter_usuario(request, response, conn).publico()
+def quem_sou(request: Request, response: Response):
+    return A.obter_usuario(request, response).publico()
 
 
 @router.post("/logout", summary="Sair")
