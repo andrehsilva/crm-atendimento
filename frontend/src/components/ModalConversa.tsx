@@ -218,6 +218,11 @@ export function PainelConversa({
               {autor(m.author) && <p className="mb-0.5 text-[11px] font-semibold opacity-70">{autor(m.author)}</p>}
               <p className="whitespace-pre-line">{m.content}</p>
               <p className="mt-1 flex items-center justify-end gap-1 text-[10px]">
+                {m.canal && conversa && m.canal !== conversa.channel && (
+                  <span className="rounded bg-black/5 px-1 py-0.2 opacity-70 dark:bg-white/10">
+                    {m.canal === 'web' ? 'site' : 'WhatsApp'}
+                  </span>
+                )}
                 <span className="opacity-60">{dataCurta(m.created_at, tz)} {hora(m.created_at, tz)}</span>
                 {m.entrega && <Entrega e={m.entrega} />}
               </p>

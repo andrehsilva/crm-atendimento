@@ -59,6 +59,20 @@ def historico(conn, conversa_id: UUID, limite: int = 100) -> list[dict]:
     ).fetchall()[::-1]
 
 
+def historico_paciente(conn, clinic_id: UUID, patient_id: UUID, limite: int = 200) -> list[dict]:
+    """Histórico unificado em ordem cronológica somando todos os canais (WhatsApp + site/web) do paciente."""
+    return conn.cursor(row_factory=dict_row).execute(
+        """select m.id, m.direction, m.author, m.content, m.created_at, cv.channel as canal,
+                  coalesce(m.entrega, case when m.direction = 'out' and m.external_id is not null
+                                           and m.external_id not like 'outbound:%%' then 'enviada' end) as entrega
+           from messages m
+           join conversations cv on cv.id = m.conversation_id and cv.clinic_id = m.clinic_id
+           where m.clinic_id = %s and cv.patient_id = %s
+           order by m.created_at desc limit %s""",
+        (clinic_id, patient_id, limite),
+    ).fetchall()[::-1]
+
+
 def _gravar(conn, clinic_id, conversa_id, direcao, autor, texto, external_id: str | None = None) -> dict | None:
     """Grava uma mensagem. Com `external_id` repetido (webhook duplicado) não grava nada e devolve None."""
     m = conn.cursor(row_factory=dict_row).execute(

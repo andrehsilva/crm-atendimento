@@ -27,7 +27,7 @@ from app import convenios, tratamentos
 from app.canais import whatsapp
 from app.canais.conexao import isis_pausada_no_whatsapp
 from app.core import cache, relogio
-from app.mensagens import lembretes
+from app.mensagens import automacoes, lembretes
 from app.mensagens.agendador import agendador, rodada
 from app.painel import chat, copiloto, crm, historico
 from app import aparencia, configuracao_inicial as inicial, ia, segmentos, uso_ia
@@ -182,7 +182,7 @@ def dashboard(clinic_id: UUID, profissional: UUID | None = None, conn: Conn = De
                where a.clinic_id = %(c)s and a.starts_at < %(fim)s and a.ends_at > %(ini)s
                  and a.status <> 'cancelada'
                  and (%(prof)s::uuid is null or a.professional_id = %(prof)s::uuid)), '[]'::json) as consultas_hoje,
-             (select count(*) from conversations cv join patients p on p.id = cv.patient_id and p.clinic_id = cv.clinic_id
+             (select count(distinct cv.patient_id) from conversations cv join patients p on p.id = cv.patient_id and p.clinic_id = cv.clinic_id
                 where cv.clinic_id = %(c)s and cv.status = 'humano'
                   and (not p.ia_bloqueada or (select m.direction from messages m where m.conversation_id = cv.id
                                                 and m.clinic_id = cv.clinic_id order by m.created_at desc limit 1) = 'in')) as precisando_humano,
@@ -190,14 +190,16 @@ def dashboard(clinic_id: UUID, profissional: UUID | None = None, conn: Conn = De
                 and archived_at is null and last_activity_at < now() - make_interval(hours => %(h)s)) as leads_parados,
              (select count(*) from outbound_messages where clinic_id = %(c)s and status = 'agendada') as mensagens_na_fila,
              coalesce((select json_agg(row_to_json(t)) from (
-                select p.id, p.name, p.phone, cv.channel, cv.last_message_at,
-                       (select m.content from messages m where m.conversation_id = cv.id and m.clinic_id = cv.clinic_id
-                        order by m.created_at desc limit 1) as ultima_mensagem
-                from conversations cv join patients p on p.id = cv.patient_id and p.clinic_id = cv.clinic_id
-                where cv.clinic_id = %(c)s and cv.status = 'humano'
-                  and (not p.ia_bloqueada or (select m.direction from messages m where m.conversation_id = cv.id
-                                                and m.clinic_id = cv.clinic_id order by m.created_at desc limit 1) = 'in')
-                order by cv.last_message_at limit 50) t), '[]'::json) as esperando,
+                select * from (
+                  select distinct on (p.id) p.id, p.name, p.phone, cv.channel, cv.last_message_at,
+                         (select m.content from messages m where m.conversation_id = cv.id and m.clinic_id = cv.clinic_id
+                          order by m.created_at desc limit 1) as ultima_mensagem
+                  from conversations cv join patients p on p.id = cv.patient_id and p.clinic_id = cv.clinic_id
+                  where cv.clinic_id = %(c)s and cv.status = 'humano'
+                    and (not p.ia_bloqueada or (select m.direction from messages m where m.conversation_id = cv.id
+                                                  and m.clinic_id = cv.clinic_id order by m.created_at desc limit 1) = 'in')
+                  order by p.id, cv.last_message_at desc
+                ) u order by u.last_message_at limit 50) t), '[]'::json) as esperando,
              coalesce((select json_agg(row_to_json(t)) from (
                 select id, name, phone, last_event, last_activity_at from patients
                 where clinic_id = %(c)s and crm_stage = 'novo_contato' and archived_at is null
@@ -669,21 +671,32 @@ def listar_conversas(clinic_id: UUID, conn: Conn = Depends(get_conn)):
     servico.carregar_clinica_leitura(conn, clinic_id)
     agora = relogio.agora()
     linhas = _cur(conn).execute(
-        """with alvos as (
-             select cv.id, cv.patient_id, cv.channel, cv.status, cv.last_message_at,
+        """with conv_paciente as (
+             select distinct on (cv.patient_id)
+                    cv.id,
+                    cv.patient_id,
+                    cv.channel,
+                    case when bool_or(cv.status = 'humano') over (partition by cv.patient_id)
+                         then 'humano' else cv.status end as status,
+                    max(cv.last_message_at) over (partition by cv.patient_id) as last_message_at,
                     p.name, p.phone, p.ia_bloqueada, p.crm_stage, p.convenio, p.insurance_id, p.clinic_id
              from conversations cv
              join patients p on p.id = cv.patient_id and p.clinic_id = cv.clinic_id
              where cv.clinic_id = %(c)s and p.archived_at is null
-             order by (cv.status = 'humano') desc, cv.last_message_at desc
+             order by cv.patient_id, (cv.status = 'humano') desc, cv.last_message_at desc, (cv.channel = 'whatsapp') desc
+           ),
+           alvos as (
+             select * from conv_paciente
+             order by (status = 'humano') desc, last_message_at desc
              limit 200
            ),
            ult_msg as (
-             select distinct on (m.conversation_id)
-                    m.conversation_id, m.content, m.direction, m.author, m.created_at
+             select distinct on (cv2.patient_id)
+                    cv2.patient_id, m.content, m.direction, m.author, m.created_at
              from messages m
-             where m.clinic_id = %(c)s and m.conversation_id in (select id from alvos)
-             order by m.conversation_id, m.created_at desc
+             join conversations cv2 on cv2.id = m.conversation_id and cv2.clinic_id = m.clinic_id
+             where m.clinic_id = %(c)s and cv2.patient_id in (select patient_id from alvos)
+             order by cv2.patient_id, m.created_at desc
            ),
            ap_real as (
              select patient_id, count(*)::int as realizadas
@@ -725,11 +738,12 @@ def listar_conversas(clinic_id: UUID, conn: Conn = Depends(get_conn)):
                   coalesce(trat.abertos, '[]'::json) as _abertos,
                   a.convenio as _convenio, ci.name as _nome_convenio,
                   coalesce((select json_agg(json_build_object('tools', ar.tools, 'created_at', ar.created_at) order by ar.created_at desc)
-                            from (select tools, created_at from agent_runs
-                                  where clinic_id = %(c)s and conversation_id = a.id and tools <> '[]'::jsonb
-                                  order by created_at desc limit 5) ar), '[]'::json) as _runs
+                            from (select ar2.tools, ar2.created_at from agent_runs ar2
+                                  join conversations cv3 on cv3.id = ar2.conversation_id and cv3.clinic_id = ar2.clinic_id
+                                  where ar2.clinic_id = %(c)s and cv3.patient_id = a.patient_id and ar2.tools <> '[]'::jsonb
+                                  order by ar2.created_at desc limit 5) ar), '[]'::json) as _runs
            from alvos a
-           left join ult_msg um on um.conversation_id = a.id
+           left join ult_msg um on um.patient_id = a.patient_id
            left join ap_real on ap_real.patient_id = a.patient_id
            left join prox on prox.patient_id = a.patient_id
            left join notas_cnt nc on nc.patient_id = a.patient_id
@@ -754,15 +768,29 @@ def conversa_do_paciente(clinic_id: UUID, patient_id: UUID, conn: Conn = Depends
     servico.carregar_clinica_leitura(conn, clinic_id)
     p = conn.execute("select ia_bloqueada from patients where clinic_id = %s and id = %s", (clinic_id, patient_id)).fetchone()
     ia_bloqueada = bool(p[0]) if p else False
-    c = _cur(conn).execute(
+    convs = _cur(conn).execute(
         """select id, channel, status, last_message_at from conversations
-           where clinic_id = %s and patient_id = %s order by last_message_at desc limit 1""",
+           where clinic_id = %s and patient_id = %s
+           order by (status = 'humano') desc, (channel = 'whatsapp') desc, last_message_at desc""",
         (clinic_id, patient_id),
-    ).fetchone()
-    if not c:
+    ).fetchall()
+    if not convs:
         return {"conversa": None, "mensagens": [], "ia_bloqueada": ia_bloqueada, "handoff": None}
-    handoff = copiloto.buscar_handoff(conn, clinic_id, c["id"]) if c["status"] == "humano" else None
-    return {"conversa": c, "mensagens": chat.historico(conn, c["id"], limite=200), "ia_bloqueada": ia_bloqueada, "handoff": handoff}
+    principal = dict(convs[0])
+    if any(x["status"] == "humano" for x in convs):
+        principal["status"] = "humano"
+    handoff = None
+    if principal["status"] == "humano":
+        for x in sorted(convs, key=lambda r: r["last_message_at"], reverse=True):
+            handoff = copiloto.buscar_handoff(conn, clinic_id, x["id"])
+            if handoff:
+                break
+    return {
+        "conversa": principal,
+        "mensagens": chat.historico_paciente(conn, clinic_id, patient_id, limite=200),
+        "ia_bloqueada": ia_bloqueada,
+        "handoff": handoff,
+    }
 
 
 @router.post("/clinics/{clinic_id}/conversations/{conversa_id}/sugerir", summary="Copiloto da equipe: resumo e sugestão de resposta")
@@ -772,15 +800,19 @@ def sugerir_resposta_conversa(clinic_id: UUID, conversa_id: UUID, conn: Conn = D
 
 
 def _mudar_atendimento(conn, clinic_id: UUID, conversa_id: UUID, status: str, evento: str) -> dict:
-    c = _cur(conn).execute(
-        "update conversations set status = %s where clinic_id = %s and id = %s returning id, patient_id, status",
-        (status, clinic_id, conversa_id),
+    alvo = _cur(conn).execute(
+        "select id, patient_id from conversations where clinic_id = %s and id = %s",
+        (clinic_id, conversa_id),
     ).fetchone()
-    if not c:
+    if not alvo:
         raise AgendaError("DADOS_INVALIDOS", "Conversa não encontrada.")
-    crm.registrar(conn, clinic_id, c["patient_id"], evento, "recepcao")
+    conn.execute(
+        "update conversations set status = %s where clinic_id = %s and patient_id = %s and status <> 'encerrada'",
+        (status, clinic_id, alvo["patient_id"]),
+    )
+    crm.registrar(conn, clinic_id, alvo["patient_id"], evento, "recepcao")
     avisar(conn, clinic_id, "conversa", conversa_id)
-    return c
+    return {"id": alvo["id"], "patient_id": alvo["patient_id"], "status": status}
 
 
 @router.post("/clinics/{clinic_id}/conversations/{conversa_id}/takeover", summary="Equipe assume (Ísis pausa)")
@@ -825,7 +857,10 @@ def responder_paciente(clinic_id: UUID, conversa_id: UUID, body: RespostaEquipe,
     if not c:
         raise AgendaError("DADOS_INVALIDOS", "Conversa não encontrada.")
     if c["status"] != "humano":  # responder manualmente pausa a Ísis, para as duas não falarem juntas
-        conn.execute("update conversations set status = 'humano' where id = %s", (conversa_id,))
+        conn.execute(
+            "update conversations set status = 'humano' where clinic_id = %s and patient_id = %s and status <> 'encerrada'",
+            (clinic_id, c["patient_id"]),
+        )
     texto = body.texto.strip()
     # WhatsApp: envia primeiro; se falhar, nada é gravado e a recepção vê o erro (Etapa 5)
     id_ext = whatsapp.enviar_da_equipe(conn, clinic_id, c, texto) if c["channel"] == "whatsapp" else None
@@ -1019,8 +1054,6 @@ class ConfigAutomacoes(BaseModel):
 
 @router.get("/clinics/{clinic_id}/mensagens/automacoes", summary="Pós-consulta e retorno automáticos")
 def ver_automacoes(clinic_id: UUID, conn: Conn = Depends(get_conn)):
-    from app.mensagens import automacoes
-
     c = servico.carregar_clinica(conn, clinic_id)
     cfg = automacoes.config(c["settings"])
     nome = _exemplo_nome(conn, clinic_id)

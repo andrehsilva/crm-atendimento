@@ -272,7 +272,15 @@ export type Dashboard = {
 }
 
 /** entrega (D85): o que o WhatsApp avisou das respostas enviadas; null = sem informação (site, recebida, antiga) */
-export type MensagemChat = { id: string; direction: 'in' | 'out'; author: string; content: string; created_at: string; entrega?: 'enviada' | 'entregue' | 'lida' | null }
+export type MensagemChat = {
+  id: string
+  direction: 'in' | 'out'
+  author: string
+  content: string
+  created_at: string
+  canal?: 'web' | 'whatsapp'
+  entrega?: 'enviada' | 'entregue' | 'lida' | null
+}
 
 /** Issue #5: resumo automático no handoff e item da caixa de entrada de Conversas. */
 export type HandoffResumo = { motivo: string | null; resumo: string | null; quando: string | null }

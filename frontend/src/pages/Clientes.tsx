@@ -124,7 +124,12 @@ export function Clientes() {
             Ver só arquivados
           </label>
         </div>
-        {!lista.length ? (
+        {q.isError && !lista.length ? (
+          <div className="flex flex-col items-center gap-3 py-10 text-center text-sm text-muted">
+            <p>Não foi possível carregar os {pal.clientes} agora.</p>
+            <Botao variante="secundario" onClick={() => q.refetch()}>Tentar novamente</Botao>
+          </div>
+        ) : !lista.length ? (
           <Vazio icone={<Users className="size-8" />} texto={q.isLoading ? 'Carregando…' : `Nenhum ${pal.cliente} encontrado.`} />
         ) : (
           <div className="overflow-x-auto">

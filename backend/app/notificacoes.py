@@ -27,21 +27,25 @@ _USO_ORIGINAL = uso_ia.situacao
 
 _SQL_COMPLETO = """
 with eventos as (
-  -- situação: conversas esperando a equipe (contato na blacklist só aparece quando a última mensagem é dele)
-  select 'humano:' || cv.id as chave, 'humano' as tipo, cv.last_message_at as quando,
-         p.id as paciente_id, p.name as nome, p.phone as telefone,
-         case when p.ia_bloqueada then 'blacklist' end as extra,
-         null::timestamptz as inicio,
-         null::uuid as consulta_id, null::timestamptz as inicio_alvo,
-         (select m.content from messages m where m.conversation_id = cv.id and m.clinic_id = cv.clinic_id
-           and m.direction = 'in' order by m.created_at desc limit 1) as detalhe
-    from conversations cv join patients p on p.id = cv.patient_id and p.clinic_id = cv.clinic_id
-   where cv.clinic_id = %(c)s and cv.status = 'humano'
-     and (
-       not p.ia_bloqueada
-       or (select m.direction from messages m where m.conversation_id = cv.id and m.clinic_id = cv.clinic_id
-            order by m.created_at desc limit 1) = 'in'
-     )
+  -- situação: conversas esperando a equipe (1 alerta unificado por paciente; blacklist só aparece quando a última msg é dele)
+  select * from (
+    select distinct on (p.id)
+           'humano:' || p.id as chave, 'humano' as tipo, cv.last_message_at as quando,
+           p.id as paciente_id, p.name as nome, p.phone as telefone,
+           case when p.ia_bloqueada then 'blacklist' end as extra,
+           null::timestamptz as inicio,
+           null::uuid as consulta_id, null::timestamptz as inicio_alvo,
+           (select m.content from messages m where m.conversation_id = cv.id and m.clinic_id = cv.clinic_id
+             and m.direction = 'in' order by m.created_at desc limit 1) as detalhe
+      from conversations cv join patients p on p.id = cv.patient_id and p.clinic_id = cv.clinic_id
+     where cv.clinic_id = %(c)s and cv.status = 'humano'
+       and (
+         not p.ia_bloqueada
+         or (select m.direction from messages m where m.conversation_id = cv.id and m.clinic_id = cv.clinic_id
+              order by m.created_at desc limit 1) = 'in'
+       )
+     order by p.id, cv.last_message_at desc
+  ) hum
   union all
   -- o que a Ísis fez na agenda e as confirmações do paciente
   -- na remarcação, o que interessa é a consulta NOVA (é ela que a agenda abre)
