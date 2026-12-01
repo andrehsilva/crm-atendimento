@@ -470,7 +470,7 @@ def disparar_retorno(clinic_id: UUID, patient_id: UUID, body: DisparoRetorno | N
 class EdicaoPaciente(BaseModel):
     name: str | None = Field(None, max_length=200)
     birth_date: date | None = None
-    convenio: Literal["particular", "convenio"] | None = None  # Etapa 22 (D94); null = não informado
+    convenio: Literal["particular", "convenio", "a_definir"] | None = None  # Etapa 22 (D94/D132); null = não informado
     insurance_id: UUID | None = None
     ia_bloqueada: bool | None = None  # Issue #4: blacklist da IA
 

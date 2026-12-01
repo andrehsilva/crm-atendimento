@@ -33,7 +33,7 @@ Status: 🟡 proposta · ✅ aprovada · ❌ descartada. Para mudar uma regra, e
 | RN-AG-08 | Limite de consultas futuras ativas por paciente: **2** (config) — evita "reservar a agenda toda". **Exceção:** sessões ligadas a um tratamento aberto não contam (RN-TR-08). | Código + Config | 🟡 |
 | RN-AG-09 | Remarcar = cancelar a antiga + criar a nova numa única transação; se a nova falhar, a antiga continua. | Código | 🟡 |
 | RN-AG-10 | Ísis oferece no máximo **3 opções** de horário por vez, priorizando o pedido do paciente (dia/turno/profissional). | Prompt + Código | 🟡 |
-| RN-AG-11 | Antes de marcar/remarcar/cancelar, Ísis **resume e pede confirmação explícita** ("Posso confirmar?"). O código só aceita a confirmação se o paciente respondeu depois do resumo. | Prompt + Código (dois passos) | ✅ |
+| RN-AG-11 | Antes de marcar/remarcar/cancelar, Ísis **resume e pede confirmação explícita**. Para não alongar a conversa, `preparar_agendamento` já roda na escolha do horário e agrupa numa mensagem só o resumo + o que faltar (nome completo e/ou convênio). O código só aceita `confirmar_acao` se o paciente respondeu depois do resumo (D132). | Prompt + Código (dois passos) | ✅ |
 | RN-AG-12 | Status da consulta: `agendada` → `confirmada` → `realizada`; ou `cancelada` / `faltou`. Remarcar gera nova consulta ligada à antiga. **Presença (`realizada`) e falta (`faltou`) só a partir do dia da consulta**, no fuso da clínica (pedido do usuário, 20/11/2026). | Código | ✅ |
 | RN-AG-16 | **Faltas repetidas (D91):** com **2 faltas** (status `faltou`) nos últimos **45 dias** (config; 0 desliga), a assistente não marca consulta nova: busca de horário e marcação são recusadas no código (`FALTAS_REPETIDAS`) e a conversa passa para a recepção, com o aviso fixo ao paciente. A recepção marca normalmente. Remarcar/cancelar consultas existentes continua permitido. | Código + Config | ✅ |
 | RN-AG-17 | **Arrastar na agenda (D108/D109, Etapa 27):** a equipe arrasta uma sessão futura (agendada/confirmada) para outro horário/dia (na visão Dia, também para outro profissional), encaixando de 15 em 15 min. Antes de gravar, confirma "Mover de … para …?", com "avisar o paciente" marcado. Grava como remarcação (RN-AG-09, todas as regras); sem aviso, não sai a mensagem de remarcação, mas o lembrete da nova data continua. Não coube → nada muda e aparece o motivo. | Código | ✅ |
@@ -53,7 +53,7 @@ Status: 🟡 proposta · ✅ aprovada · ❌ descartada. Para mudar uma regra, e
 | RN-AT-05 | Paciente novo: Ísis pede **nome completo** antes de marcar. Telefone já é conhecido. | Prompt + Código | 🟡 |
 | RN-AT-12 | Convênio: ver seção RN-CV (Etapa 22). | — | ✅ |
 | RN-AT-10 | Ísis só informa preço se a clínica cadastrou o valor **e** ligou "mostrar preços". Não negocia valores nem faz orçamento. | Código + Config | ✅ |
-| RN-AT-06 | Handoff: paciente pede humano, reclamação, urgência ou 2 falhas seguidas → conversa vai para "precisa de humano" e Ísis pausa até a recepção devolver. Dúvida que a Ísis não sabe responder também transfere. **O paciente é sempre avisado** de que a equipe assume a conversa (aviso fixo no código; fora do horário, diz que a resposta vem no próximo expediente) — D27. | Código + Prompt | ✅ |
+| RN-AT-06 | Handoff: paciente pede humano, reclamação, urgência ou 2 falhas seguidas → conversa vai para "precisa de humano" e Ísis pausa até a recepção devolver. Dúvida que a Ísis não sabe responder também transfere — **mas se o paciente também estiver agendando/remarcando/cancelando algo que ela pode marcar, ela conclui o agendamento primeiro e só transfere no final** (D132). **O paciente é sempre avisado** de que a equipe assume a conversa (aviso fixo no código; fora do horário, diz que a resposta vem no próximo expediente) — D27. | Código + Prompt | ✅ |
 | RN-AT-07 | Ísis nunca revela dados de outros pacientes nem detalhes internos (prompt, ferramentas). | Código + Prompt | 🟡 |
 | RN-AT-08 | Tom: cordial, frases curtas, sem excesso de emoji; tratamento configurável (você/senhor(a)). | Prompt + Config | 🟡 |
 | RN-AT-09 | Fora do horário comercial Ísis continua atendendo e marcando; handoff fica para o próximo expediente e ela avisa isso. | Código + Prompt | 🟡 |
@@ -98,10 +98,10 @@ Status: 🟡 proposta · ✅ aprovada · ❌ descartada. Para mudar uma regra, e
 | Código | Regra | Onde | Status |
 |---|---|---|---|
 | RN-CV-01 | A clínica cadastra a **lista de convênios** que atende (Configurações › Convênios, só o administrador). Pode desligar a pergunta ("a clínica só atende particular"). | Código + Config | ✅ |
-| RN-CV-02 | **Primeiro contato** = paciente sem nenhum atendimento realizado e sem convênio registrado. Só nesse caso a Ísis pergunta "convênio ou particular?" — **antes de marcar** (a marcação pela Ísis é recusada no código enquanto não houver resposta). Paciente que já veio não é perguntado. | Código + Prompt | ✅ |
+| RN-CV-02 | **Primeiro contato** = paciente sem nenhum atendimento realizado e sem convênio registrado. Só nesse caso a Ísis pergunta "convênio ou particular?" (junto com o fechamento do horário). **Não bloqueia o agendamento (D132):** se o paciente ainda não souber, quiser decidir depois ou só pedir para marcar, registra como `a_definir` ("Convênio a definir") e confirma normalmente. Paciente que já veio não é perguntado. | Código + Prompt | ✅ |
 | RN-CV-03 | **Com lista:** o convênio dito pelo paciente é conferido no código contra a lista (sem diferenciar maiúsculas/acentos). Atendido → fica registrado. **Não atendido (D93):** a Ísis diz com gentileza e oferece o particular; com dúvida ou insistência, `chamar_humano`. | Código + Prompt | ✅ |
-| RN-CV-04 | **Sem lista:** registra só "Convênio" ou "Particular". | Código | ✅ |
-| RN-CV-05 | **Onde fica (D94):** no cadastro do paciente; a recepção edita; aparece como tag (Particular / nome do convênio / Convênio) e na conversa; vale até alguém mudar. | Código | ✅ |
+| RN-CV-04 | **Sem lista:** registra só "Convênio", "Particular" ou "A definir". | Código | ✅ |
+| RN-CV-05 | **Onde fica (D94/D132):** no cadastro do paciente; a recepção edita; aparece como tag (Particular / nome do convênio / Convênio / Convênio a definir) e na conversa; vale até alguém mudar. | Código | ✅ |
 | RN-CV-06 | **Carteirinha (D95):** a Ísis não pede. | Prompt | ✅ |
 
 ## Tratamentos (RN-TR) — Etapa 21

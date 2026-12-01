@@ -127,6 +127,8 @@ def montar_tags(realizadas: int, abertos: list | None, convenio: str | None, nom
         lista.append({"codigo": "particular", "rotulo": "Particular"})
     elif convenio == "convenio":
         lista.append({"codigo": "convenio", "rotulo": nome_convenio or "Convênio"})
+    elif convenio == "a_definir":
+        lista.append({"codigo": "a_definir", "rotulo": "Convênio a definir"})
     return lista
 
 

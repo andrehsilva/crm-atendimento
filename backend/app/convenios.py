@@ -7,9 +7,12 @@ clínica (RN-CV-03) e o registro no cadastro (RN-CV-05). A Ísis só pergunta e 
 import unicodedata
 from uuid import UUID
 
+from psycopg import errors
 from psycopg.rows import dict_row
 
 from app.agenda.erros import AgendaError
+
+INDEFINIDOS = {"a definir", "indefinido", "nao sei", "ainda nao sei", "vou decidir", "depois", "nao informado"}
 
 
 def _norm(t: str) -> str:
@@ -51,13 +54,26 @@ def achar(conn, clinic_id: UUID, nome: str) -> list[dict]:
 
 def registrar(conn, clinic_id: UUID, patient_id: UUID, tipo: str, nome: str | None = None) -> dict:
     """Grava no cadastro. Com lista, o convênio precisa estar nela (RN-CV-03); sem lista, só "convênio" (RN-CV-04).
+    Se a pessoa ainda não decidiu, grava "a_definir" sem travar a marcação (RN-CV-02).
     Devolve {"ok": True, "rotulo": ...} ou {"ok": False, "motivo": ..., "aceitos": [...]}, sem gravar."""
+    if tipo == "convenio" and _norm(nome or "") in INDEFINIDOS:
+        tipo = "a_definir"
     if tipo == "particular":
         conn.execute("update patients set convenio = 'particular', insurance_id = null where clinic_id = %s and id = %s",
                      (clinic_id, patient_id))
         return {"ok": True, "rotulo": "Particular"}
+    if tipo == "a_definir":
+        try:
+            with conn.transaction():
+                conn.execute("update patients set convenio = 'a_definir', insurance_id = null where clinic_id = %s and id = %s",
+                             (clinic_id, patient_id))
+        except errors.CheckViolation:
+            # Se a migration 0040 ainda não foi aplicada no banco, não derruba o agendamento
+            conn.execute("update patients set convenio = null, insurance_id = null where clinic_id = %s and id = %s",
+                         (clinic_id, patient_id))
+        return {"ok": True, "rotulo": "A definir"}
     if tipo != "convenio":
-        raise AgendaError("DADOS_INVALIDOS", "Tipo deve ser 'particular' ou 'convenio'.")
+        raise AgendaError("DADOS_INVALIDOS", "Tipo deve ser 'particular', 'convenio' ou 'a_definir'.")
     ativos = listar(conn, clinic_id, so_ativos=True)
     if not ativos:  # RN-CV-04: a clínica não tem lista → só "convênio"
         conn.execute("update patients set convenio = 'convenio', insurance_id = null where clinic_id = %s and id = %s",
@@ -76,9 +92,11 @@ def registrar(conn, clinic_id: UUID, patient_id: UUID, tipo: str, nome: str | No
 
 
 def rotulo(conn, paciente: dict) -> str | None:
-    """Particular · nome do convênio · Convênio · None (não perguntado)."""
+    """Particular · nome do convênio · Convênio · A definir · None (não perguntado)."""
     if paciente.get("convenio") == "particular":
         return "Particular"
+    if paciente.get("convenio") == "a_definir":
+        return "A definir"
     if paciente.get("convenio") == "convenio":
         if paciente.get("insurance_id"):
             r = conn.execute("select name from clinic_insurances where id = %s", (paciente["insurance_id"],)).fetchone()
@@ -122,10 +140,10 @@ def mudar(conn, clinic_id: UUID, insurance_id: UUID, *, nome: str | None = None,
 
 def editar_paciente(conn, clinic_id: UUID, patient_id: UUID, convenio: str | None, insurance_id: UUID | None) -> None:
     """Recepção edita no cadastro (D94). convenio=None limpa (volta a "não perguntado")."""
-    if convenio not in (None, "particular", "convenio"):
+    if convenio not in (None, "particular", "convenio", "a_definir"):
         raise AgendaError("DADOS_INVALIDOS", "Convênio inválido.")
     if insurance_id and (convenio != "convenio" or not conn.execute(
             "select 1 from clinic_insurances where clinic_id = %s and id = %s", (clinic_id, insurance_id)).fetchone()):
         raise AgendaError("DADOS_INVALIDOS", "Convênio não encontrado.")
     conn.execute("update patients set convenio = %s, insurance_id = %s where clinic_id = %s and id = %s",
-                 (convenio, insurance_id, clinic_id, patient_id))
+                 (convenio, insurance_id if convenio == "convenio" else None, clinic_id, patient_id))

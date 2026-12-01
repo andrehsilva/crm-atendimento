@@ -329,7 +329,9 @@ def gerar(conn, clinic_id: UUID, tipo: str, *, de: date, ate: date, prof: UUID |
 
     elif tipo == "convenios":
         ini, fim = _periodo(de, ate, tz)
-        sql_cv = """select coalesce(ci.name, case when p.convenio = 'particular' then 'Particular' else 'Não informado' end) as mod,
+        sql_cv = """select coalesce(ci.name, case when p.convenio = 'particular' then 'Particular'
+                                                   when p.convenio = 'a_definir' then 'A definir'
+                                                   else 'Não informado' end) as mod,
                            a.status, s.price_cents
                       from appointments a
                       join patients p on p.id = a.patient_id
@@ -356,7 +358,7 @@ def gerar(conn, clinic_id: UUID, tipo: str, *, de: date, ate: date, prof: UUID |
              linhas_mod, {5: "0%", 6: REAL})
 
         pacs_cv = conn.execute(
-            """select p.name, p.phone, coalesce(p.convenio, 'não informado'), ci.name,
+            """select p.name, p.phone, case when p.convenio = 'a_definir' then 'a definir' else coalesce(p.convenio, 'não informado') end, ci.name,
                       (select count(*) from appointments a where a.patient_id = p.id and a.status = 'realizada'),
                       (select max(a.starts_at) from appointments a where a.patient_id = p.id and a.status = 'realizada')
                  from patients p left join clinic_insurances ci on ci.id = p.insurance_id

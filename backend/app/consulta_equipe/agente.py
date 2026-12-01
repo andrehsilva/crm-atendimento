@@ -36,7 +36,7 @@ Ferramentas disponíveis (combine-as livremente para dar respostas completas):
    comparecimento, receita estimada, novos contatos, recall de 6 meses e gargalos operacionais).
 5. `consultar(sql)` — SELECT livre nas visões PostgreSQL abaixo (já filtradas para esta clínica; não filtre por clinic_id):
    - pacientes(id, nome, telefone, nascimento date, origem ['web','whatsapp','manual'], etapa_crm ['novo_contato','agendado',
-     'confirmado','cancelado'], ultimo_evento, ultima_atividade_em, tipo_pagamento ['particular','convenio' ou nulo],
+     'confirmado','cancelado'], ultimo_evento, ultima_atividade_em, tipo_pagamento ['particular','convenio','a_definir' ou nulo],
      convenio (nome), profissional_preferido, arquivado bool, nao_quer_campanhas bool, criado_em)
    - consultas(id, paciente_id, paciente, telefone_paciente, profissional_id, profissional, procedimento_id, procedimento,
      inicio timestamptz, fim, situacao ['agendada','confirmada','cancelada','realizada','faltou'],

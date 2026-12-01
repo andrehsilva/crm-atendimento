@@ -83,7 +83,7 @@ export function Convenios({ podeEditar }: { podeEditar: boolean }) {
 
       <Secao titulo="Como a assistente usa">
         <ul className="list-disc space-y-2 pl-5 text-sm text-muted">
-          <li>Só no <b>primeiro contato</b>, antes de marcar, ela pergunta se é convênio ou particular. Quem já veio não é perguntado.</li>
+          <li>Só no <b>primeiro contato</b> ela pergunta se é convênio ou particular (junto com o fechamento do horário). Se a pessoa ainda não souber, registra como <b>Convênio a definir</b> sem travar o agendamento. Quem já veio não é perguntado.</li>
           <li>{ativos.length
             ? <>Se a pessoa disser um convênio, ela confere nesta lista ({ativos.map((c) => c.name).join(', ')}).</>
             : 'Sem lista, ela registra só "convênio" ou "particular".'}</li>

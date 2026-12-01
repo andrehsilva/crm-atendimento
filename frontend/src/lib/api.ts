@@ -217,7 +217,7 @@ export type Paciente = {
   retorno_vencido: boolean
   foto_versao: number | null
   tags: TagCliente[]
-  convenio: 'particular' | 'convenio' | null
+  convenio: 'particular' | 'convenio' | 'a_definir' | null
   insurance_id: string | null
 }
 
@@ -563,7 +563,7 @@ export type Notificacao = {
 export type Notificacoes = { itens: Notificacao[]; contador: number; aguardando: number }
 
 /** Etapa 21 (D90): tags automáticas do cliente */
-export type TagCliente = { codigo: 'novo' | 'recorrente' | 'em_tratamento' | 'aguardando' | 'particular' | 'convenio'; rotulo: string; procedimento?: string }
+export type TagCliente = { codigo: 'novo' | 'recorrente' | 'em_tratamento' | 'aguardando' | 'particular' | 'convenio' | 'a_definir'; rotulo: string; procedimento?: string }
 
 /** Etapa 21 (RN-TR): tratamento em andamento */
 export type MotivoEspera = 'protetico' | 'exame' | 'cicatrizacao' | 'outro'

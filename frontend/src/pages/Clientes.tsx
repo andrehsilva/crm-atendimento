@@ -114,6 +114,7 @@ export function Clientes() {
             <option value="recorrente">Recorrentes</option>
             <option value="em_tratamento">Em tratamento</option>
             <option value="aguardando">Aguardando</option>
+            <option value="a_definir">Convênio a definir</option>
           </Seletor>
           <label className="flex items-center gap-2 text-sm text-muted">
             <input type="checkbox" checked={soBlacklist} onChange={(e) => setSoBlacklist(e.target.checked)} className="size-4 accent-[var(--primary)]" />
@@ -250,7 +251,7 @@ function ModalEditar({ paciente, onFechar }: { paciente: Paciente | null; onFech
   const [nome, setNome] = useState('')
   const [nasc, setNasc] = useState('')
   const [foto, setFoto] = useState<number | null>(null)
-  // Etapa 22 (D94): '' = não informado · 'particular' · 'convenio' (sem lista) · id de um convênio da lista
+  // Etapa 22 (D94/D132): '' = não informado · 'particular' · 'a_definir' · 'convenio' (sem lista) · id de um convênio da lista
   const [conv, setConv] = useState('')
   const [iaBloqueada, setIaBloqueada] = useState(false)
   const qc = useQueryClient()
@@ -281,8 +282,8 @@ function ModalEditar({ paciente, onFechar }: { paciente: Paciente | null; onFech
   const salvar = useMutation({
     mutationFn: () => api.patch(`/clinics/${clinica.id}/patients/${paciente!.id}`, {
       name: nome || null, birth_date: nasc || null,
-      convenio: conv === '' ? null : conv === 'particular' ? 'particular' : 'convenio',
-      insurance_id: conv && conv !== 'particular' && conv !== 'convenio' ? conv : null,
+      convenio: conv === '' ? null : conv === 'particular' ? 'particular' : conv === 'a_definir' ? 'a_definir' : 'convenio',
+      insurance_id: conv && !['particular', 'convenio', 'a_definir'].includes(conv) ? conv : null,
       ia_bloqueada: iaBloqueada,
     }),
     onSuccess: () => {
@@ -310,6 +311,7 @@ function ModalEditar({ paciente, onFechar }: { paciente: Paciente | null; onFech
         <Campo rotulo="Convênio" ajuda="A assistente pergunta só no primeiro contato; aqui a recepção pode corrigir.">
           <Seletor value={conv} onChange={(e) => setConv(e.target.value)}>
             <option value="">Não informado</option>
+            <option value="a_definir">A definir</option>
             <option value="particular">Particular</option>
             {(lista.data?.convenios ?? []).filter((c) => c.active || c.id === conv).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             {(!(lista.data?.convenios ?? []).some((c) => c.active) || conv === 'convenio') && <option value="convenio">Convênio</option>}

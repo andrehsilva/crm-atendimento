@@ -247,8 +247,8 @@ def criar_ferramentas(s: Sessao) -> list:
             raise
 
     def preparar_agendamento(procedimento: str, inicio: str, profissional: str) -> str:
-        """PASSO 1 para marcar: valida tudo SEM gravar e devolve um resumo e um token.
-        Mostre o resumo ao paciente e pergunte se pode confirmar.
+        """PASSO 1 para marcar: valida o horário SEM gravar e devolve um resumo e um token.
+        Pode chamar assim que a pessoa escolher o horário (mesmo antes de ter nome ou convênio), para pedir tudo junto numa mensagem só.
 
         Args:
             procedimento: nome do procedimento.
@@ -262,20 +262,28 @@ def criar_ferramentas(s: Sessao) -> list:
             if prof is None:
                 raise AgendaError("DADOS_INVALIDOS", "Informe o profissional do horário escolhido.")
             dt = _instante(inicio)
-            # RN-CV-02: primeiro contato → antes de marcar, a pergunta do convênio precisa estar respondida
-            if convenios.precisa_perguntar(conn, s.clinica, s.paciente):
-                raise AgendaError("CONVENIO_PENDENTE",
-                                  "Primeiro contato: antes de marcar, pergunte se é convênio ou particular e registre "
-                                  "com registrar_convenio.")
             _faltas_ok()
             _tratamento_liberado(serv)
+            # Valida disponibilidade e regras da agenda já na escolha do horário; o nome real é exigido no confirmar_acao
+            nome_validacao = s.paciente.get("name") or s.paciente.get("_nome_informado") or "Paciente"
             c = _validar(lambda: servico.marcar(
-                conn, s.cid, telefone=s.paciente["phone"], nome=s.paciente.get("name"), professional_id=prof["id"],
+                conn, s.cid, telefone=s.paciente["phone"], nome=nome_validacao, professional_id=prof["id"],
                 service_id=serv["id"], inicio=dt, ator="isis", origem=s.conversa["channel"], agora=s.agora))
             resumo = f"Marcar {c['procedimento']} com {c['profissional']} em {quando(c['starts_at'], s.tz)}"
             payload = {"service_id": str(serv["id"]), "professional_id": str(prof["id"]), "inicio": dt.isoformat()}
+            falta_nome = not (s.paciente.get("name") or s.paciente.get("_nome_informado"))
+            falta_conv = convenios.precisa_perguntar(conn, s.clinica, s.paciente)
+            if falta_nome and falta_conv:
+                passo = ("mostre o resumo e, na MESMA mensagem, peça o nome completo (nome e sobrenome), "
+                         "pergunte se será particular ou convênio e se pode confirmar")
+            elif falta_nome:
+                passo = "mostre o resumo e, na MESMA mensagem, peça o nome completo (nome e sobrenome) e pergunte se pode confirmar"
+            elif falta_conv:
+                passo = "mostre o resumo e, na MESMA mensagem, pergunte se será particular ou convênio e se pode confirmar"
+            else:
+                passo = "mostre o resumo e pergunte se pode confirmar"
             return log("preparar_agendamento", args, _json({"ok": True, "resumo": resumo, "token": _token("marcar", payload, resumo),
-                                                             "proximo_passo": "mostre o resumo e pergunte se pode confirmar"}))
+                                                             "proximo_passo": passo}))
         except AgendaError as e:
             return log("preparar_agendamento", args, _erro(e))
 
@@ -380,6 +388,9 @@ def criar_ferramentas(s: Sessao) -> list:
                 c = servico.marcar(conn, s.cid, telefone=s.paciente["phone"], nome=nome_efetivo,
                                    professional_id=UUID(p["professional_id"]), service_id=UUID(p["service_id"]),
                                    inicio=datetime.fromisoformat(p["inicio"]), ator="isis", origem=s.conversa["channel"], agora=s.agora)
+                if convenios.precisa_perguntar(conn, s.clinica, s.paciente):
+                    convenios.registrar(conn, s.cid, s.paciente["id"], "a_definir")
+                    s.paciente["convenio"] = "a_definir"
                 feito = f"Marcada: {c['procedimento']} com {c['profissional']} em {quando(c['starts_at'], s.tz)}"
                 feito += _lembrete_de(c["id"])
             elif t["action"] == "remarcar":
@@ -400,28 +411,36 @@ def criar_ferramentas(s: Sessao) -> list:
             return log("confirmar_acao", args, _erro(e))
 
     def registrar_convenio(tipo: str, convenio: str | None = None) -> str:
-        """Registra se a pessoa vem por convênio ou particular (pergunte só quando o contexto pedir).
-        Não peça carteirinha.
+        """Registra se a pessoa vem por convênio, particular ou se ainda vai definir (pergunte só quando o contexto pedir).
+        Não peça carteirinha. Se a pessoa disser que ainda não sabe, vai decidir depois ou só quiser deixar marcado,
+        registre tipo="a_definir" e siga com o agendamento sem insistir.
 
         Args:
-            tipo: "particular" ou "convenio".
+            tipo: "particular", "convenio" ou "a_definir".
             convenio: o nome do convênio que a pessoa disse (ex.: "Unimed"), quando for convênio.
         """
         args = {"tipo": tipo, "convenio": convenio}
         try:
-            t = _sem_acento(tipo or "")
-            t = "convenio" if t.startswith("conv") else "particular" if t.startswith("part") else t
+            t = _sem_acento(tipo or "").replace("-", "_").replace(" ", "_")
+            if t.startswith("conv"):
+                t = "convenio"
+            elif t.startswith("part"):
+                t = "particular"
+            elif t in ("a_definir", "indefinido", "nao_sei", "ainda_nao_sei", "vou_decidir", "decidir", "depois", "nao_informado", "sem_resposta"):
+                t = "a_definir"
             r = convenios.registrar(conn, s.cid, s.paciente["id"], t, convenio)
             if r["ok"]:
-                s.paciente["convenio"] = t
+                s.paciente["convenio"] = "a_definir" if r["rotulo"] == "A definir" else t
                 avisar(conn, s.cid, "crm", s.paciente["id"])
                 return log("registrar_convenio", args, _json({"ok": True, "registrado": r["rotulo"],
                                                                "proximo_passo": "siga com o atendimento"}))
             dica = {
-                "qual_convenio": "pergunte qual é o convênio",
+                "qual_convenio": ("pergunte qual é o convênio; se a pessoa ainda não souber, registre tipo 'a_definir' "
+                                  "e siga com o agendamento sem travar"),
                 "mais_de_um": "pergunte qual destes é o da pessoa",
                 "nao_atende": ("a clínica NÃO atende esse convênio: diga com gentileza, ofereça o atendimento particular "
-                               "e, se a pessoa aceitar, registre tipo particular. Com dúvida ou insistência, use chamar_humano"),
+                               "(não confirme a marcação antes de ela aceitar) e, se a pessoa aceitar, registre tipo particular. "
+                               "Com dúvida ou insistência, use chamar_humano"),
             }[r["motivo"]]
             return log("registrar_convenio", args, _json({"ok": False, "convenios_atendidos": r["aceitos"], "observacao": dica}))
         except AgendaError as e:
@@ -450,10 +469,13 @@ def criar_ferramentas(s: Sessao) -> list:
 
     def chamar_humano(motivo: str, resumo: str = "") -> str:
         """Passa a conversa para a equipe da clínica (a Ísis para de responder até a equipe devolver).
-        Use para: pedido de falar com pessoa, reclamação, urgência, procedimento só da recepção, ou quando não conseguir resolver.
+        Use para: pedido de falar com pessoa, reclamação, urgência, procedimento só da recepção, ou dúvida sem resposta em info_clinica.
+        ATENÇÃO: se a pessoa também quer marcar, remarcar ou cancelar um procedimento que você PODE agendar e fez junto uma
+        dúvida secundária sem resposta (ex.: acompanhante, estacionamento), NÃO chame esta ferramenta antes de concluir o
+        agendamento — avise que a equipe responde essa dúvida, conclua o agendamento primeiro e chame chamar_humano só junto com confirmar_acao.
 
         Args:
-            motivo: motivo curto (ex.: "urgência", "encaixe", "orçamento", "pediu atendente", "reclamação").
+            motivo: motivo curto (ex.: "urgência", "encaixe", "orçamento", "pediu atendente", "reclamação", "dúvida").
             resumo: resumo objetivo em 1 ou 2 frases para a recepcionista entender o caso rápido (o que a pessoa precisa e contexto relevante).
         """
         conn.execute("update conversations set status = 'humano' where id = %s", (s.conversa["id"],))

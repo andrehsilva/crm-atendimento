@@ -186,7 +186,7 @@ Significado das expressões (já calculado — use exatamente estas datas):
 
 # Pessoa desta conversa ({segmentos.termos(cfg)['cliente']})
 
-- Nome: {paciente.get('_nome_informado') or paciente.get('name') or 'ainda não informado (peça o nome completo antes de marcar)'}
+- Nome: {paciente.get('_nome_informado') or paciente.get('name') or 'ainda não informado (peça o nome completo antes de confirmar — pode pedir junto com o resumo do horário)'}
 - Telefone: já identificado pelo canal — não peça o telefone.
 - Convênio: {linha_convenio}
 - {segmentos.cap(segmentos.termos(cfg)['profissional'])} de referência: {ref or 'nenhum ainda'}
@@ -197,8 +197,7 @@ Significado das expressões (já calculado — use exatamente estas datas):
 
 {acoes}
 
-Se a pessoa acabou de concordar com uma dessas ações, chame `confirmar_acao` com o token correspondente
-(não prepare de novo). Se ele mudou de ideia, ignore o token e prepare a nova ação.
+Se a pessoa acabou de concordar com uma dessas ações (ou respondeu os dados que você pediu para confirmar, como nome completo e/ou convênio), salve os dados informados e chame `confirmar_acao` com o token correspondente na mesma vez (não prepare de novo nem pergunte "Posso confirmar?" uma segunda vez, exceto se ela informou um convênio que a clínica não atende). Se ela mudou de ideia sobre horário ou procedimento, ignore o token e prepare a nova ação.
 """
     return persona + "\n" + momento + _avisos_automaticos(conn, clinica) + jeito_da_clinica(cfg)
 
@@ -229,8 +228,10 @@ def _convenio(conn, clinica: dict, paciente: dict) -> str:
     if atual:
         return f"{atual} (já registrado; não pergunte de novo). {lista.capitalize()}."
     if convenios.precisa_perguntar(conn, clinica, paciente):
-        return (f"ainda não perguntado — é o primeiro contato. Antes de marcar, pergunte uma vez se é convênio ou "
-                f"particular e chame `registrar_convenio` (não peça carteirinha). {lista.capitalize()}.")
+        return (f"ainda não perguntado — é o primeiro contato. Pergunte uma vez (pode ser junto com o resumo do horário) "
+                f"se é convênio ou particular e chame `registrar_convenio` (não peça carteirinha). Se a pessoa ainda não "
+                f"souber, quiser decidir depois ou pedir para deixar marcado, registre tipo `a_definir` e siga com o "
+                f"agendamento sem insistir. {lista.capitalize()}.")
     if not convenios.perguntar_ligado(clinica):
         return "a clínica atende só particular; não pergunte sobre convênio."
     return f"não informado (não é o primeiro contato: não pergunte). {lista.capitalize()}."

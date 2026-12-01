@@ -46,19 +46,22 @@ def test_sem_lista_registra_so_convenio(conn, clinica):
     assert [t["rotulo"] for t in T.tags(conn, clinica.id, [p["id"]])[p["id"]]] == ["Novo", "Convênio"]
 
 
-def test_isis_pergunta_antes_de_marcar(conn, clinica):
+def test_isis_pergunta_sem_bloquear_marcacao(conn, clinica):
     _lista(conn, clinica, "Unimed")
-    s, f = _sessao(conn, clinica, convenio=None)
+    s, f = _sessao(conn, clinica, nome=None, convenio=None)
     assert "ainda não perguntado" in contexto.instrucoes(conn, s.clinica, s.paciente, AGORA)
-    r = json.loads(f["preparar_agendamento"]("Limpeza", "2026-11-23T09:00", "Dra. A"))
-    assert r["erro"] == "CONVENIO_PENDENTE"
+    # Prepara já na escolha do horário, mesmo sem nome e sem convênio definidos (D132)
+    prep = json.loads(f["preparar_agendamento"]("Limpeza", "2026-11-23T09:00", "Dra. A"))
+    assert prep["ok"] and "nome completo" in prep["proximo_passo"] and "convênio" in prep["proximo_passo"]
+    # Convênio não atendido avisa, sem gravar
     r = json.loads(f["registrar_convenio"]("convênio", "Amil"))
     assert not r["ok"] and r["convenios_atendidos"] == ["Unimed"] and "particular" in r["observacao"]
-    assert json.loads(f["registrar_convenio"]("particular"))["registrado"] == "Particular"
-    token = json.loads(f["preparar_agendamento"]("Limpeza", "2026-11-23T09:00", "Dra. A"))["token"]
+    # Se a pessoa disser que ainda vai decidir, registra "a_definir" e confirma no mesmo passo
+    assert json.loads(f["salvar_nome"]("Hugo Silva"))["ok"]
+    assert json.loads(f["registrar_convenio"]("ainda não sei"))["registrado"] == "A definir"
     _paciente_responde(conn, s)
-    assert json.loads(f["confirmar_acao"](token))["ok"]
-    assert "Particular (já registrado" in contexto.instrucoes(conn, s.clinica, s.paciente, AGORA)
+    assert json.loads(f["confirmar_acao"](prep["token"]))["ok"]
+    assert "A definir (já registrado" in contexto.instrucoes(conn, s.clinica, s.paciente, AGORA)
 
 
 def test_config_e_cadastro(cliente, conn, clinica, outra_clinica):  # noqa: F811
