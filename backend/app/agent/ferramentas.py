@@ -182,6 +182,8 @@ def criar_ferramentas(s: Sessao) -> list:
             limite = s.clinica["regras"].limite_consultas_futuras
             futuras = tratamentos.futuras_que_contam(conn, s.cid, s.paciente["id"], s.agora)
             sessao_de_tratamento = tratamentos.aberto(conn, s.cid, s.paciente["id"], serv["id"]) is not None
+            ja_marcadas = ([] if s.conversa.get("_widget_publico")
+                           else servico.consultas_do_paciente(conn, s.cid, s.paciente["phone"], agora=s.agora))
             if sessao_de_tratamento:
                 r["tratamento"] = "é a próxima sessão do tratamento em andamento: não conta no limite de consultas"
             elif futuras >= limite:
@@ -189,6 +191,14 @@ def criar_ferramentas(s: Sessao) -> list:
                     f"o paciente já tem {futuras} consulta(s) futura(s) e o limite da clínica é {limite}: "
                     "uma consulta NOVA não pode ser marcada. Se ele quer marcar mais uma, explique o limite e ofereça "
                     "remarcar ou cancelar uma das que já tem. (Se ele está remarcando, pode seguir.)")
+            elif ja_marcadas:
+                r["ja_tem_agendado"] = [
+                    f"{c['procedimento']} com {c['profissional']} em {quando(c['starts_at'], s.tz)}" for c in ja_marcadas
+                ]
+                r["aviso_ja_agendado"] = (
+                    "se você ainda não avisou nesta conversa, lembre a pessoa desse(s) horário(s) já marcado(s) "
+                    "e pergunte se ela quer remarcar esse horário ou marcar um novo além dele"
+                )
             return log("horarios_livres", args, _json(r))
         except AgendaError as e:
             return log("horarios_livres", args, _erro(e))

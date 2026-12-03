@@ -39,6 +39,9 @@ async def webhook_waha(request: Request, tarefas: BackgroundTasks):
     if ack := waha.interpretar_ack(evento):  # D85: entregue/lida
         tarefas.add_task(whatsapp.processar_entrega, evento.get("session") or "", *ack)
         return {"ok": True}
+    if enviada := waha.interpretar_enviada(evento):  # D133: escrita pelo celular / WhatsApp Web da clínica
+        tarefas.add_task(whatsapp.processar_enviada, enviada)
+        return {"ok": True}
 
     msg = waha.interpretar(evento)
     if msg is None:
@@ -83,6 +86,9 @@ async def webhook_da_clinica(token: str, request: Request, tarefas: BackgroundTa
         return {"ok": True}
     if ack := waha.interpretar_ack(evento):  # D85: entregue/lida
         tarefas.add_task(whatsapp.processar_entrega, evento.get("session") or "", *ack)
+        return {"ok": True}
+    if enviada := waha.interpretar_enviada(evento):  # D133: escrita pelo celular / WhatsApp Web da clínica
+        tarefas.add_task(whatsapp.processar_enviada, enviada)
         return {"ok": True}
     msg = waha.interpretar(evento)
     if msg is None:

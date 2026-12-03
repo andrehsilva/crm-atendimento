@@ -19,16 +19,16 @@ from psycopg.rows import dict_row
 
 from app.agenda.erros import AgendaError
 from app.agenda.servico import carregar_clinica, obter_ou_criar_paciente
-from app.canais import modelos_meta
+from app.canais import modelos_meta, waha
 from app.canais.meta import ClienteMeta
-from app.canais.waha import ROTULO_MIDIA, ClienteWaha, MensagemEntrada, WahaErro
+from app.canais.waha import ROTULO_MIDIA, ClienteWaha, MensagemEntrada, MensagemPropria, WahaErro
 from app.canais.conexao import cliente_da_clinica, isis_pausada_no_whatsapp
 from app.config import get_settings
 from app.core import relogio
 from app import ia, transcricao, uso_ia
 from app.db import pool
 from app.eventos import avisar
-from app.painel import chat
+from app.painel import chat, crm
 
 log = logging.getLogger("isis.whatsapp")
 
@@ -87,11 +87,19 @@ def _enviar(conn, sessao: str, chat_id: str, clinic_id, conversa_id, mensagens: 
         try:
             id_ext = cliente.enviar_texto(sessao, chat_id, m["content"])
             if id_ext:
+                waha.registrar_id_do_sistema(sessao, id_ext)
                 conn.execute("update messages set external_id = %s where id = %s", (id_ext, m["id"]))
         except WahaErro as e:
             log.warning("falha ao enviar resposta pelo WAHA: %s", e)
             _registrar_falha(conn, clinic_id, conversa_id, str(e))
     conn.commit()
+
+
+def _cancelar_agrupamento(chave: str) -> None:
+    with _trava_geral:
+        anterior = _agrupando.pop(chave, None)
+        if anterior:
+            anterior["timer"].cancel()
 
 
 # ---------------------------------------------------------------------------
@@ -243,9 +251,87 @@ def enviar_da_equipe(conn, clinic_id: UUID, conversa: dict, texto: str, cliente:
                 conn, clinic_id, conversa["patient_id"], relogio.agora()):
             raise AgendaError("FORA_DA_JANELA", "No WhatsApp oficial só dá para escrever até 24 h depois da última "
                               "mensagem do cliente. Espere ele escrever de novo ou ligue para ele.")
-        return cliente.enviar_texto(inst["session"], conversa["external_chat_id"], texto, simular_digitacao=False)
+        id_ext = cliente.enviar_texto(inst["session"], conversa["external_chat_id"], texto, simular_digitacao=False)
+        waha.registrar_id_do_sistema(inst["session"], id_ext)
+        return id_ext
     except WahaErro as e:
         raise AgendaError("ENVIO_FALHOU", f"Não consegui enviar pelo WhatsApp: {e}") from e
+
+
+def processar_enviada(msg: MensagemPropria, cliente: ClienteWaha | None = None) -> None:
+    """D133: grava no chat do CRM o que a clínica escreveu direto pelo celular / WhatsApp Web."""
+    with _trava(f"{msg.sessao}:{msg.chat_id}"):
+        try:
+            with pool().connection() as conn:
+                processar_enviada_com(conn, msg, cliente)
+        except Exception:  # noqa: BLE001
+            log.exception("falha ao registrar mensagem enviada pelo WhatsApp %s", msg.id_externo)
+
+
+def processar_enviada_com(conn, msg: MensagemPropria, cliente: ClienteWaha | None = None) -> bool:
+    """Registra mensagem enviada pelo aparelho/WhatsApp Web da clínica como Equipe, sem duplicar envios do sistema."""
+    if waha.foi_enviada_pelo_sistema(msg.sessao, msg.chat_id, msg.texto, msg.id_externo):
+        return False
+    inst = instancia_por_sessao(conn, msg.sessao)
+    if not inst or not inst["enabled"]:
+        return False
+    cid = inst["clinic_id"]
+    if conn.execute(
+        """select exists(
+             select 1 from messages where clinic_id = %s and external_id = %s
+             union all
+             select 1 from outbound_messages where clinic_id = %s and external_id = %s
+           )""",
+        (cid, msg.id_externo, cid, msg.id_externo),
+    ).fetchone()[0]:
+        return False
+
+    cliente = cliente or cliente_da_clinica(conn, cid)
+    telefone = msg.telefone or (cliente.numero_do_lid(msg.sessao, msg.chat_id) if msg.chat_id.endswith("@lid") else None)
+    if not telefone:
+        return False
+    clinica = carregar_clinica(conn, cid)
+    try:
+        paciente = obter_ou_criar_paciente(conn, clinica["id"], telefone, None, origem="whatsapp")
+    except AgendaError:
+        return False
+    conversa = chat._conversa(conn, clinica["id"], paciente["id"], "whatsapp")
+    if conversa.get("external_chat_id") != msg.chat_id:
+        conn.execute("update conversations set external_chat_id = %s where id = %s", (msg.chat_id, conversa["id"]))
+        conversa["external_chat_id"] = msg.chat_id
+
+    rotulo_midia = f"[{ROTULO_MIDIA.get(msg.midia or 'outro', ROTULO_MIDIA['outro'])}]" if msg.midia else ""
+    conteudo = f"{rotulo_midia} {msg.texto}".strip() if rotulo_midia and msg.texto else (msg.texto or rotulo_midia)
+
+    # Rede de segurança contra corrida: se o sistema acabou de gravar esta saída sem external_id ainda, só vincula
+    recem = conn.execute(
+        """update messages set external_id = %s
+           where id = (
+             select id from messages
+             where clinic_id = %s and conversation_id = %s and direction = 'out'
+               and external_id is null and content = %s and created_at > now() - interval '15 seconds'
+             order by created_at desc limit 1
+           ) returning id""",
+        (msg.id_externo, cid, conversa["id"], conteudo),
+    ).fetchone()
+    if recem:
+        conn.commit()
+        return False
+
+    _cancelar_agrupamento(f"{msg.sessao}:{msg.chat_id}")
+    if conversa["status"] != "humano":
+        conn.execute(
+            "update conversations set status = 'humano' where clinic_id = %s and patient_id = %s and status <> 'encerrada'",
+            (cid, paciente["id"]),
+        )
+        conversa["status"] = "humano"
+    gravada = chat._gravar(conn, cid, conversa["id"], "out", "recepcao", conteudo, msg.id_externo)
+    if not gravada:
+        return False
+    crm.registrar(conn, cid, paciente["id"], "recepcao_respondeu", "recepcao")
+    avisar(conn, cid, "conversa", conversa["id"])
+    conn.commit()
+    return True
 
 
 # ---------------------------------------------------------------------------

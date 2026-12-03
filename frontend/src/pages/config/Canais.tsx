@@ -117,8 +117,8 @@ export function Canais({ podeEditar }: { podeEditar: boolean }) {
         acao={<Selo cor={s.isis_pausada ? 'ambar' : 'verde'}>{s.isis_pausada ? 'pausada' : 'atendendo'}</Selo>}>
         <p className="text-sm text-muted">
           {s.isis_pausada
-            ? `${nome} não está respondendo no WhatsApp. Toda mensagem nova vai direto para a equipe responder pelo painel. Lembretes e confirmações continuam saindo normalmente.`
-            : `${nome} responde os pacientes no WhatsApp e passa para a equipe quando precisa.`}
+            ? `${nome} não está respondendo no WhatsApp. Toda mensagem nova — inclusive o que a equipe escrever direto pelo celular ou WhatsApp Web — fica registrada em Conversas. Lembretes e confirmações continuam saindo normalmente.`
+            : `${nome} responde os pacientes no WhatsApp e passa para a equipe quando precisa. Se alguém responder direto pelo celular ou WhatsApp Web, a mensagem entra no chat e pausa ${nome} naquela conversa.`}
         </p>
         <p className="mt-2 text-xs text-muted">
           Use a pausa em férias ou quando a equipe quiser atender tudo pessoalmente. O paciente não recebe nenhum aviso. O chat do site não é afetado.

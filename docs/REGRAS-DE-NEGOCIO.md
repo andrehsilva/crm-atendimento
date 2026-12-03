@@ -31,6 +31,7 @@ Status: 🟡 proposta · ✅ aprovada · ❌ descartada. Para mudar uma regra, e
 | RN-AG-06 | Paciente só pode remarcar/cancelar **as próprias** consultas (mesmo telefone). | Código | 🟡 |
 | RN-AG-07 | Cancelamento/remarcação com menos de **24 h** (config): Ísis permite, mas avisa a política da clínica e marca para a recepção ver. | Código + Config | 🟡 |
 | RN-AG-08 | Limite de consultas futuras ativas por paciente: **2** (config) — evita "reservar a agenda toda". **Exceção:** sessões ligadas a um tratamento aberto não contam (RN-TR-08). | Código + Config | 🟡 |
+| RN-AG-20 | **Aviso de horário já marcado (D133):** se o paciente já tiver qualquer atendimento futuro ativo e pedir para marcar um horário, a Ísis **avisa primeiro** qual horário já consta agendado (dia, hora, procedimento e profissional) e pergunta se quer **remarcar esse** ou **marcar outro além dele** (sem bloquear caso queira marcar outro dentro do limite). | Código + Prompt | ✅ |
 | RN-AG-09 | Remarcar = cancelar a antiga + criar a nova numa única transação; se a nova falhar, a antiga continua. | Código | 🟡 |
 | RN-AG-10 | Ísis oferece no máximo **3 opções** de horário por vez, priorizando o pedido do paciente (dia/turno/profissional). | Prompt + Código | 🟡 |
 | RN-AG-11 | Antes de marcar/remarcar/cancelar, Ísis **resume e pede confirmação explícita**. Para não alongar a conversa, `preparar_agendamento` já roda na escolha do horário e agrupa numa mensagem só o resumo + o que faltar (nome completo e/ou convênio). O código só aceita `confirmar_acao` se o paciente respondeu depois do resumo (D132). | Prompt + Código (dois passos) | ✅ |
@@ -57,7 +58,7 @@ Status: 🟡 proposta · ✅ aprovada · ❌ descartada. Para mudar uma regra, e
 | RN-AT-07 | Ísis nunca revela dados de outros pacientes nem detalhes internos (prompt, ferramentas). | Código + Prompt | 🟡 |
 | RN-AT-08 | Tom: cordial, frases curtas, sem excesso de emoji; tratamento configurável (você/senhor(a)). | Prompt + Config | 🟡 |
 | RN-AT-09 | Fora do horário comercial Ísis continua atendendo e marcando; handoff fica para o próximo expediente e ela avisa isso. | Código + Prompt | 🟡 |
-| RN-AT-11 | **Ísis pausada no WhatsApp** (Configurações › Canais, só admin da clínica): mensagens novas do WhatsApp vão direto para a equipe ("precisa de humano"), sem resposta da IA e sem aviso ao paciente; áudio não é transcrito. Respostas resolvidas no código ("1" confirma, "PARAR") e lembretes seguem normais. "Devolver para a Ísis" fica bloqueado enquanto durar a pausa — D79. | Código | ✅ |
+| RN-AT-11 | **Ísis pausada no WhatsApp e espelhamento do aparelho** (Configurações › Canais): com a Ísis pausada, mensagens novas do WhatsApp vão direto para a equipe ("precisa de humano"), sem resposta da IA e sem aviso ao paciente; áudio não é transcrito. Respostas resolvidas no código ("1" confirma, "PARAR") e lembretes seguem normais; "Devolver para a Ísis" fica bloqueado enquanto durar a pausa (D79). Mensagens escritas pela clínica direto pelo **celular / WhatsApp Web** (`message.any` / `fromMe` no WAHA) entram automaticamente no chat do CRM como **Equipe** (sem duplicar envios do sistema) e, se a Ísis estava ativa na conversa, pausam a Ísis nela para não falar por cima (D134). | Código | ✅ |
 
 ## Confirmações e lembretes (RN-MS)
 

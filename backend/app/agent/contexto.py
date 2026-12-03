@@ -94,6 +94,7 @@ def instrucoes(conn, clinica: dict, paciente: dict, agora: datetime) -> str:
     widget_publico = bool(paciente.get("_widget_publico"))
     limite = clinica["regras"].limite_consultas_futuras
     if widget_publico:
+        futuras = []
         consultas = (
             "- canal atual: chat público do site (sem histórico anterior). Aqui você tira dúvidas e marca NOVOS horários; "
             "por segurança, para consultar, remarcar ou cancelar horários já marcados, oriente falar pelo WhatsApp da clínica."
@@ -115,6 +116,12 @@ def instrucoes(conn, clinica: dict, paciente: dict, agora: datetime) -> str:
     if tratamentos.futuras_que_contam(conn, clinica["id"], paciente["id"], agora) >= limite:
         consultas += (f"\n- ⚠️ Já atingiu o limite da clínica ({limite} consultas futuras): para marcar outra, "
                       "precisa remarcar ou cancelar uma destas. Explique isso antes de buscar horários.")
+    elif futuras:
+        consultas += (
+            f"\n- ℹ️ A pessoa JÁ TEM {len(futuras)} horário(s) futuro(s) marcado(s) acima: se ela pedir para marcar um "
+            "horário e você ainda não avisou nesta conversa, **avise primeiro** qual horário já está agendado "
+            "(dia, hora, procedimento e quem atende) e pergunte se ela quer **remarcar esse horário** ou **marcar outro além dele**."
+        )
 
     linha_convenio = _convenio(conn, clinica, paciente)
     # RN-AG-16 (D91): a assistente já sabe que não marca e passa para a recepção

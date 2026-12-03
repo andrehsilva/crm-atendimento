@@ -13,6 +13,7 @@ import hmac
 import logging
 import random
 import re
+import threading
 import time
 from urllib.parse import urlparse
 from dataclasses import dataclass
@@ -65,6 +66,76 @@ class MensagemEntrada:
     duracao_s: int | None = None   # duração do áudio, quando o WhatsApp informa
 
 
+@dataclass
+class MensagemPropria:
+    """Mensagem enviada direto pelo celular / WhatsApp Web da clínica (fromMe=True, D133)."""
+    sessao: str
+    chat_id: str          # destinatário (ex.: 5511999999999@c.us ou 123@lid)
+    telefone: str | None
+    texto: str
+    id_externo: str
+    midia: str | None = None
+
+
+_trava_envios = threading.Lock()
+_em_voo: list[tuple[float, str, str, str]] = []  # (monotonic, sessao, destino_norm, texto)
+_ids_sistema: dict[tuple[str, str], float] = {}  # (sessao, id_externo) -> monotonic
+
+
+def _chave_destino(chat_id: str | None) -> str:
+    return _numero(chat_id) or (chat_id or "").strip()
+
+
+def _limpar_envios_antigos(agora: float) -> None:
+    _em_voo[:] = [x for x in _em_voo if agora - x[0] < 60.0]
+    expirados = [k for k, t in _ids_sistema.items() if agora - t >= 300.0]
+    for k in expirados:
+        _ids_sistema.pop(k, None)
+
+
+def marcar_envio_em_voo(sessao: str, chat_id: str, texto: str) -> tuple[float, str, str, str]:
+    """Marca antes do POST /api/sendText para não duplicar caso o webhook message.any chegue antes da resposta HTTP."""
+    item = (time.monotonic(), sessao, _chave_destino(chat_id), (texto or "").strip())
+    with _trava_envios:
+        _limpar_envios_antigos(item[0])
+        _em_voo.append(item)
+    return item
+
+
+def descartar_envio_em_voo(item: tuple[float, str, str, str]) -> None:
+    with _trava_envios:
+        if item in _em_voo:
+            _em_voo.remove(item)
+
+
+def registrar_id_do_sistema(sessao: str, id_ext: str | None, item_voo: tuple[float, str, str, str] | None = None) -> None:
+    agora = time.monotonic()
+    with _trava_envios:
+        _limpar_envios_antigos(agora)
+        if item_voo and item_voo in _em_voo:
+            _em_voo.remove(item_voo)
+        if id_ext:
+            _ids_sistema[(sessao, str(id_ext))] = agora
+
+
+def foi_enviada_pelo_sistema(sessao: str, chat_id: str, texto: str, id_ext: str) -> bool:
+    """True se esta mensagem saiu pelo próprio backend (Ísis, painel, lembrete ou resumo do dia)."""
+    agora = time.monotonic()
+    alvo = _chave_destino(chat_id)
+    txt = (texto or "").strip()
+    with _trava_envios:
+        _limpar_envios_antigos(agora)
+        if id_ext and (sessao, id_ext) in _ids_sistema:
+            return True
+        for i, (_, s, dest, t) in enumerate(_em_voo):
+            if s == sessao and dest == alvo and t == txt:
+                _em_voo.pop(i)
+                if id_ext:
+                    _ids_sistema[(sessao, id_ext)] = agora
+                return True
+    return False
+
+
 def verificar_assinatura(corpo: bytes, assinatura: str | None, chave: str) -> bool:
     if not assinatura:
         return False
@@ -90,8 +161,8 @@ def _procurar_numero(dados, ignorar: str | None) -> str | None:
     return None
 
 
-# D85: "message.ack" = o WhatsApp avisa que a mensagem chegou ao celular (2) ou foi lida (3) / ouvida (4)
-EVENTOS_WEBHOOK = ["message", "session.status", "message.ack"]
+# D85: "message.ack" = entregue/lida. D133: "message.any" = também o que a clínica escreve pelo celular/WhatsApp Web.
+EVENTOS_WEBHOOK = ["message", "message.any", "session.status", "message.ack"]
 _ACK_NOME = {"SERVER": 1, "DEVICE": 2, "READ": 3, "PLAYED": 4}
 
 
@@ -145,6 +216,52 @@ def interpretar(evento: dict) -> MensagemEntrada | None:
     )
 
 
+def interpretar_enviada(evento: dict) -> MensagemPropria | None:
+    """D133: mensagem enviada pelo próprio celular / WhatsApp Web da clínica (fromMe=True em message.any)."""
+    if evento.get("event") not in ("message.any", "message"):
+        return None
+    p = evento.get("payload") or {}
+    if p.get("fromMe") is not True:
+        return None
+    dados = p.get("_data") if isinstance(p.get("_data"), dict) else {}
+    meu_jid = str((evento.get("me") or {}).get("id") or "")
+    meu = _numero(meu_jid)
+    destino = str(
+        p.get("to")
+        or p.get("chatId")
+        or ((dados.get("id") or {}).get("remote") if isinstance(dados.get("id"), dict) else "")
+        or ((dados.get("key") or {}).get("remoteJid") if isinstance(dados.get("key"), dict) else "")
+        or ""
+    )
+    if not destino or destino == meu_jid or destino.endswith(_SUFIXOS_IGNORADOS) or destino == "status@broadcast":
+        return None
+    telefone = _numero(destino)
+    if telefone is None and destino.endswith("@lid"):
+        telefone = _procurar_numero(dados, ignorar=meu)
+    if telefone and meu and telefone == meu:  # conversa consigo mesmo ("Você")
+        return None
+    texto = (p.get("body") or "").strip()
+    midia = _tipo_midia(p, dados) if p.get("hasMedia") else None
+    if midia and texto == (dados.get("body") or "") and len(texto) > 500:
+        texto = ""
+    if not texto and not midia:
+        return None
+    i = p.get("id")
+    if isinstance(i, dict):
+        i = i.get("_serialized") or i.get("id")
+    id_ext = str(i or evento.get("id") or "")
+    if not id_ext:
+        return None
+    return MensagemPropria(
+        sessao=evento.get("session") or "",
+        chat_id=destino,
+        telefone=telefone,
+        texto=texto[:2000],
+        id_externo=id_ext,
+        midia=midia,
+    )
+
+
 def _inteiro(v) -> int | None:
     try:
         return int(float(v))
@@ -186,17 +303,26 @@ class ClienteWaha:
                 self._req("POST", "/api/stopTyping", json=alvo)
             except WahaErro as e:  # "visto"/"digitando" é cortesia: não impede o envio
                 log.info("sem visto/digitando: %s", e)
-        r = self._req("POST", "/api/sendText", json={**alvo, "text": texto})
+        voo = marcar_envio_em_voo(sessao, chat_id, texto)
+        try:
+            r = self._req("POST", "/api/sendText", json={**alvo, "text": texto})
+        except BaseException:
+            descartar_envio_em_voo(voo)
+            raise
         try:
             d = r.json()
         except ValueError:
+            registrar_id_do_sistema(sessao, None, voo)
             return None
         if not isinstance(d, dict):
+            registrar_id_do_sistema(sessao, None, voo)
             return None
         i = d.get("id")
         if isinstance(i, dict):
             i = i.get("_serialized") or i.get("id")
-        return str(i) if i else None
+        id_ext = str(i) if i else None
+        registrar_id_do_sistema(sessao, id_ext, voo)
+        return id_ext
 
     def baixar_midia(self, url: str, limite: int = 5_000_000) -> bytes:
         """Baixa um arquivo que o próprio WAHA guardou. Recusa qualquer outro endereço (evita usar o servidor
