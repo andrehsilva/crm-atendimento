@@ -19,7 +19,7 @@ export function ChatTeste() {
   const [nome, setNome] = useState('')
   const [sessao, setSessao] = useState<string | null>(null)
   const [texto, setTexto] = useState('')
-  const fimRef = useRef<HTMLDivElement>(null)
+  const listaRef = useRef<HTMLDivElement>(null)
 
   // Histórico vem do servidor e recarrega pelos avisos em tempo real (inclui respostas da equipe)
   const chave = ['chat', 'web', clinica.slug, sessao]
@@ -31,7 +31,8 @@ export function ChatTeste() {
   const msgs = historico.data ?? []
 
   useEffect(() => {
-    fimRef.current?.scrollIntoView({ behavior: 'smooth' })
+    const el = listaRef.current
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
   }, [msgs.length])
 
   const entrar = useMutation({
@@ -83,24 +84,23 @@ export function ChatTeste() {
         </div>
         <button type="button" className="text-xs text-muted hover:text-text" onClick={() => setSessao(null)}>trocar telefone</button>
       </div>
-      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
+      <div ref={listaRef} className="min-h-0 min-w-0 flex-1 space-y-2 overflow-x-hidden overflow-y-auto pr-1">
         {msgs.length === 0 && <p className="text-center text-xs text-muted">Diga "oi" para {ia} 👋</p>}
         {msgs.map((m) => (
-          <div key={m.id} className={`flex ${m.direction === 'in' ? 'justify-end' : 'justify-start'}`}>
-            <div className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${m.direction === 'in' ? 'bg-primary text-primary-contrast' : 'bg-surface-muted'}`}>
+          <div key={m.id} className={`flex min-w-0 ${m.direction === 'in' ? 'justify-end' : 'justify-start'}`}>
+            <div className={`min-w-0 max-w-[85%] rounded-2xl px-3 py-2 text-sm ${m.direction === 'in' ? 'bg-primary text-primary-contrast' : 'bg-surface-muted'}`}>
               {m.author === 'recepcao' && <p className="mb-0.5 text-[11px] font-semibold text-primary">Equipe da clínica</p>}
-              <p className="whitespace-pre-line">{m.content}</p>
+              <p className="whitespace-pre-line break-words [overflow-wrap:anywhere]">{m.content}</p>
               <p className="mt-1 text-right text-[10px] opacity-70">{hora(m.created_at, clinica.timezone)}</p>
             </div>
           </div>
         ))}
         {enviar.isPending && !msgs.some((m) => m.direction === 'in' && m.content === enviar.variables) && (
           <div className="flex justify-end">
-            <div className="max-w-[85%] rounded-2xl bg-primary px-3 py-2 text-sm text-primary-contrast opacity-70">{enviar.variables}</div>
+            <div className="min-w-0 max-w-[85%] break-words rounded-2xl bg-primary px-3 py-2 text-sm text-primary-contrast opacity-70 [overflow-wrap:anywhere]">{enviar.variables}</div>
           </div>
         )}
         {enviar.isPending && <p className="text-xs text-muted">{ia} está digitando…</p>}
-        <div ref={fimRef} />
       </div>
       <form onSubmit={submeter} className="mt-3 flex gap-2">
         <Entrada className="flex-1" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={`Escreva como se fosse o ${pal.cliente}`} maxLength={2000} />

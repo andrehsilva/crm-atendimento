@@ -254,8 +254,8 @@ export function Mensagens() {
                         <span className="w-24 text-right"><Selo cor={sCor}>{sRot}</Selo></span>
                       </summary>
                       <div className="mx-3 mb-3 ml-11 border-t border-line pt-3 text-sm">
-                        <p className="whitespace-pre-line">{m.body}</p>
-                        {m.error && <p className="mt-2 text-xs text-muted">Motivo: {m.error}</p>}
+                        <p className="whitespace-pre-line break-words [overflow-wrap:anywhere]">{m.body}</p>
+                        {m.error && <p className="mt-2 break-words text-xs text-muted [overflow-wrap:anywhere]">Motivo: {m.error}</p>}
                       </div>
                     </details>
                   </li>

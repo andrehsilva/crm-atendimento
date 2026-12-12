@@ -50,7 +50,7 @@ export function PainelConversa({
   const aviso = useAviso()
   const tz = clinica.timezone
   const [texto, setTexto] = useState('')
-  const fimRef = useRef<HTMLDivElement>(null)
+  const listaRef = useRef<HTMLDivElement>(null)
 
   const q = useQuery({
     queryKey: ['chat', 'painel', card.id],
@@ -114,7 +114,8 @@ export function PainelConversa({
   const abertos = (trat.data?.tratamentos ?? []).filter((t) => t.status === 'em_andamento' || t.status === 'aguardando')
 
   useEffect(() => {
-    fimRef.current?.scrollIntoView()
+    const el = listaRef.current
+    if (el) el.scrollTop = el.scrollHeight
   }, [q.data?.mensagens.length, card.id])
   useEffect(() => {
     setTexto('')
@@ -130,9 +131,9 @@ export function PainelConversa({
   const handoff = q.data?.handoff
 
   return (
-    <div className={modo === 'pagina' ? 'flex h-full min-h-0 flex-col' : ''}>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
+    <div className={modo === 'pagina' ? 'flex h-full min-h-0 min-w-0 flex-col' : 'min-w-0'}>
+      <div className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-muted">
           <span>{telefone(card.phone)}</span>
           {conversa && <Selo>{conversa.channel === 'web' ? 'Chat web' : 'WhatsApp'}</Selo>}
           {iaBloqueada
@@ -195,7 +196,7 @@ export function PainelConversa({
               <span className="text-xs font-semibold text-primary">Resumo da transferência</span>
               {handoff.motivo && <Selo cor="ambar">{handoff.motivo}</Selo>}
             </div>
-            {handoff.resumo && <p className="mt-0.5 text-xs leading-relaxed text-text">{handoff.resumo}</p>}
+            {handoff.resumo && <p className="mt-0.5 break-words text-xs leading-relaxed text-text [overflow-wrap:anywhere]">{handoff.resumo}</p>}
           </div>
         </div>
       )}
@@ -210,13 +211,13 @@ export function PainelConversa({
         />
       )}
 
-      <div className={`${modo === 'pagina' ? 'min-h-0 flex-1' : 'h-[44vh]'} space-y-2 overflow-y-auto rounded-2xl bg-surface-muted p-3`}>
+      <div ref={listaRef} className={`${modo === 'pagina' ? 'min-h-0 flex-1' : 'h-[44vh]'} min-w-0 space-y-2 overflow-x-hidden overflow-y-auto rounded-2xl bg-surface-muted p-3`}>
         {!q.data?.mensagens.length && <Vazio icone={<MessageSquareOff className="size-8" />} texto={q.isLoading ? 'Carregando…' : `Este ${pal.cliente} ainda não conversou.`} />}
         {q.data?.mensagens.map((m) => (
-          <div key={m.id} className={`flex ${m.direction === 'in' ? 'justify-start' : 'justify-end'}`}>
-            <div className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm ${m.direction === 'in' ? 'bg-surface' : m.author === 'recepcao' ? 'bg-[#fcf1dc] text-[#5c4108]' : 'bg-primary-soft'}`}>
+          <div key={m.id} className={`flex min-w-0 ${m.direction === 'in' ? 'justify-start' : 'justify-end'}`}>
+            <div className={`min-w-0 max-w-[80%] rounded-2xl px-3 py-2 text-sm ${m.direction === 'in' ? 'bg-surface' : m.author === 'recepcao' ? 'bg-[#fcf1dc] text-[#5c4108]' : 'bg-primary-soft'}`}>
               {autor(m.author) && <p className="mb-0.5 text-[11px] font-semibold opacity-70">{autor(m.author)}</p>}
-              <p className="whitespace-pre-line">{m.content}</p>
+              <p className="whitespace-pre-line break-words [overflow-wrap:anywhere]">{m.content}</p>
               <p className="mt-1 flex items-center justify-end gap-1 text-[10px]">
                 {m.canal && conversa && m.canal !== conversa.channel && (
                   <span className="rounded bg-black/5 px-1 py-0.2 opacity-70 dark:bg-white/10">
@@ -229,7 +230,6 @@ export function PainelConversa({
             </div>
           </div>
         ))}
-        <div ref={fimRef} />
       </div>
 
       {!conversa && !q.isLoading && (

@@ -54,7 +54,7 @@ function Layout() {
   return (
     <div className="flex h-full">
       <Sidebar />
-      <main className="flex-1 overflow-y-auto">
+      <main className="min-w-0 flex-1 overflow-y-auto">
         <Topbar />
         <div className="px-10 pb-10 pt-2">
           <AvisoIaDesligada />

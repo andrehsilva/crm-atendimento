@@ -196,7 +196,7 @@ export function Conversas() {
             </button>
             <span className="truncate font-semibold">{ativa.name ?? telefone(ativa.phone)}</span>
           </div>
-          <div className="min-h-0 flex-1">
+          <div className="min-h-0 min-w-0 flex-1">
             <PainelConversa
               card={{
                 id: ativa.patient_id,
@@ -217,7 +217,7 @@ export function Conversas() {
     return (
       <div className="flex h-[calc(100vh-148px)] flex-col">
         <h1 className="mb-2 text-2xl font-bold tracking-tight">Conversas</h1>
-        <div className="min-h-0 flex-1 overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
+        <div className="min-h-0 flex-1 overflow-clip rounded-2xl bg-surface ring-1 ring-line">
           {renderLista}
         </div>
       </div>
@@ -230,21 +230,21 @@ export function Conversas() {
         titulo="Conversas"
         subtitulo="Caixa de entrada unificada do WhatsApp e chat — quem aguarda resposta da equipe aparece primeiro"
       />
-      <div className="grid h-[calc(100vh-205px)] min-h-[540px] grid-cols-1 overflow-hidden rounded-3xl bg-surface ring-1 ring-line md:grid-cols-[22rem_1fr]">
-        <aside className="min-h-0 border-r border-line">
+      <div className="grid h-[calc(100vh-205px)] min-h-[540px] grid-cols-1 overflow-clip rounded-3xl bg-surface ring-1 ring-line md:grid-cols-[22rem_minmax(0,1fr)]">
+        <aside className="min-h-0 min-w-0 border-r border-line">
           {renderLista}
         </aside>
-        <section className="flex min-h-0 flex-col p-5">
+        <section className="flex min-h-0 min-w-0 flex-col overflow-hidden p-5">
           {!ativa ? (
             <div className="grid flex-1 place-items-center">
               <Vazio icone={<MessagesSquare className="size-9" />} texto="Selecione uma conversa ao lado para atender." />
             </div>
           ) : (
             <>
-              <div className="mb-2 flex items-center justify-between gap-3 border-b border-line pb-2.5">
+              <div className="mb-2 flex min-w-0 items-center justify-between gap-3 border-b border-line pb-2.5">
                 <h2 className="truncate text-lg font-semibold">{ativa.name ?? telefone(ativa.phone)}</h2>
               </div>
-              <div className="min-h-0 flex-1">
+              <div className="min-h-0 min-w-0 flex-1">
                 <PainelConversa
                   card={{
                     id: ativa.patient_id,
