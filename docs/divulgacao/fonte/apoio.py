@@ -2,7 +2,7 @@ from comum import CSS, logo
 
 
 def apoio(contato):
-    return f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>TemHorario · Material de apoio à venda</title>
+    return f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>AnotaClin · Material de apoio à venda</title>
 <style>{CSS}
 @page{{size:A4;margin:16mm 16mm 16mm}}
 body{{font-size:10.6px;line-height:1.55;color:#2c2a2f}}
@@ -37,7 +37,7 @@ tr{{break-inside:avoid}}
 <section class="capa">
 <div>{logo(42)}
 <h1>Material de apoio<br><em>à venda</em></h1>
-<p>Roteiros, perguntas, respostas para objeções, palavras-chave e textos prontos para apresentar e vender o TemHorario
+<p>Roteiros, perguntas, respostas para objeções, palavras-chave e textos prontos para apresentar e vender o AnotaClin
 para clínicas e consultórios. Uso interno.</p></div>
 <div class="sumario">
 <div><b>1</b>Em uma frase</div><div><b>2</b>Pitch de 30 s e de 2 min</div><div><b>3</b>Cliente ideal</div>
@@ -50,12 +50,12 @@ para clínicas e consultórios. Uso interno.</p></div>
 
 <section>
 <h2><span>1</span>Em uma frase</h2>
-<div class="fala"><b class="q">Frase principal</b>O TemHorario junta o atendimento pelo WhatsApp e a agenda da clínica num lugar só: a Ísis, nossa assistente virtual, conversa com os clientes e cuida das marcações, e a equipe acompanha tudo pelo painel.</div>
+<div class="fala"><b class="q">Frase principal</b>O AnotaClin junta o atendimento pelo WhatsApp e a agenda da clínica num lugar só: a Ísis, nossa assistente virtual, conversa com os clientes e cuida das marcações, e a equipe acompanha tudo pelo painel.</div>
 <p><b>Versões curtas:</b> “WhatsApp, agenda e atendimento da clínica, juntos.” · “A Ísis atende pelo WhatsApp. Sua equipe acompanha pelo painel.” · “Mais organização para a agenda. Mais clareza para a equipe.”</p>
-<p><b>Nomes:</b> TemHorario é a plataforma; Ísis é a assistente. Na primeira menção: “Ísis, a assistente virtual do TemHorario”.</p>
+<p><b>Nomes:</b> AnotaClin é a plataforma; Ísis é a assistente. Na primeira menção: “Ísis, a assistente virtual do AnotaClin”.</p>
 
 <h2 style="margin-top:7mm"><span>2</span>Pitch de 30 segundos e de 2 minutos</h2>
-<div class="fala"><b class="q">30 segundos</b>Hoje quase toda marcação de clínica começa no WhatsApp, e a recepção passa o dia respondendo “tem horário?”, confirmando consulta e remarcando. O TemHorario coloca a Ísis, uma assistente virtual, no WhatsApp da clínica: ela responde, oferece os horários livres e marca seguindo as regras de vocês. A equipe vê tudo num painel e assume a conversa quando quiser. Posso te mostrar em 20 minutos com a agenda da sua clínica?</div>
+<div class="fala"><b class="q">30 segundos</b>Hoje quase toda marcação de clínica começa no WhatsApp, e a recepção passa o dia respondendo “tem horário?”, confirmando consulta e remarcando. O AnotaClin coloca a Ísis, uma assistente virtual, no WhatsApp da clínica: ela responde, oferece os horários livres e marca seguindo as regras de vocês. A equipe vê tudo num painel e assume a conversa quando quiser. Posso te mostrar em 20 minutos com a agenda da sua clínica?</div>
 <div class="fala"><b class="q">2 minutos</b>
 <p><b>Problema.</b> A agenda da clínica começa no WhatsApp, mas o WhatsApp não é agenda. As mensagens chegam o dia todo, a informação fica espalhada e a equipe gasta tempo em tarefas repetidas: confirmar, lembrar, remarcar.</p>
 <p><b>Como resolvemos.</b> A clínica cadastra horários, profissionais e procedimentos. A Ísis conversa no WhatsApp, entende mensagens picadas e áudio, oferece horários e marca. Quem garante que não haja conflito é o sistema, não a IA: ela só pede, o sistema decide.</p>
@@ -90,7 +90,7 @@ para clínicas e consultórios. Uso interno.</p></div>
 
 <h2 style="margin-top:7mm"><span>5</span>Roteiro da demonstração (20 minutos)</h2>
 <table><tr><th style="width:16%">Tempo</th><th style="width:30%">O que mostrar</th><th>O que dizer</th></tr>
-<tr><td>0–3 min</td><td>Retomar as dores</td><td>“Você comentou que … Vou mostrar como fica isso no TemHorario.”</td></tr>
+<tr><td>0–3 min</td><td>Retomar as dores</td><td>“Você comentou que … Vou mostrar como fica isso no AnotaClin.”</td></tr>
 <tr><td>3–8 min</td><td>Conversa no WhatsApp com a Ísis</td><td>Pedir horário, escolher, receber a confirmação. Mandar mensagens picadas e um áudio.</td></tr>
 <tr><td>8–12 min</td><td>Agenda e CRM no painel</td><td>A marcação aparece na hora. Mostrar o card andar no CRM e a recepção assumindo a conversa.</td></tr>
 <tr><td>12–15 min</td><td>Lembrete e confirmação</td><td>Mostrar o lembrete “1 · 2 · 3” e a agenda mudando para “Confirmada”.</td></tr>
@@ -105,7 +105,7 @@ para clínicas e consultórios. Uso interno.</p></div>
 <tr><td>“Robô atendendo vai parecer frio.”</td><td>A Ísis fala com o tom que a clínica escolher e chama o cliente pelo nome. E a recepção vê tudo e assume a conversa quando quiser — ela não substitui a equipe, tira dela o repetitivo.</td></tr>
 <tr><td>“E se a IA marcar errado?”</td><td>Quem decide a agenda é o sistema: expediente, pausas, agenda do profissional e conflitos são conferidos pelo código. A Ísis só pede; se não couber, o sistema recusa e ela oferece outro horário.</td></tr>
 <tr><td>“Meus pacientes são mais velhos, não vão gostar.”</td><td>A conversa é no WhatsApp que eles já usam, em linguagem simples, e aceita áudio. Quem preferir falar com uma pessoa é passado para a recepção.</td></tr>
-<tr><td>“Já tenho um sistema de agenda.”</td><td>O TemHorario resolve a parte que costuma ficar de fora: a conversa no WhatsApp virando marcação, confirmação e lembrete, tudo no mesmo lugar.</td></tr>
+<tr><td>“Já tenho um sistema de agenda.”</td><td>O AnotaClin resolve a parte que costuma ficar de fora: a conversa no WhatsApp virando marcação, confirmação e lembrete, tudo no mesmo lugar.</td></tr>
 <tr><td>“Não tenho tempo para implantar.”</td><td>A implantação começa com uma lista curta (seção 11): horários, profissionais, procedimentos e o número do WhatsApp. A gente ajuda a cadastrar.</td></tr>
 <tr><td>“Vou perder o controle das conversas.”</td><td>Todas as conversas ficam no painel, em tempo real. Dá para pausar a Ísis no WhatsApp e atender só manualmente quando quiser.</td></tr>
 <tr><td>“Quanto custa?”</td><td>Responda com a tabela vigente. Se ainda não houver preço definido, combine a demonstração primeiro: “Depende do tamanho da clínica; na demonstração eu já te passo a proposta.”</td></tr>
@@ -147,29 +147,29 @@ para clínicas e consultórios. Uso interno.</p></div>
 <h3>Palavras negativas (para não pagar clique errado)</h3>
 <div class="kw neg"><span>grátis</span><span>gratuito</span><span>download</span><span>curso</span><span>vaga</span><span>emprego</span><span>secretária presencial</span><span>modelo de planilha</span><span>pdf</span><span>whatsapp business oficial</span></div>
 <h3>Hashtags</h3>
-<div class="kw hash"><span>#gestaodeclinicas</span><span>#marketingodontologico</span><span>#gestaoodontologica</span><span>#consultorio</span><span>#clinicadeestetica</span><span>#psicologia</span><span>#fisioterapia</span><span>#secretariavirtual</span><span>#atendimentoaopaciente</span><span>#agendaonline</span><span>#temhorario</span></div>
+<div class="kw hash"><span>#gestaodeclinicas</span><span>#marketingodontologico</span><span>#gestaoodontologica</span><span>#consultorio</span><span>#clinicadeestetica</span><span>#psicologia</span><span>#fisioterapia</span><span>#secretariavirtual</span><span>#atendimentoaopaciente</span><span>#agendaonline</span><span>#anotaclin</span></div>
 </section>
 
 <section class="sec">
 <h2><span>10</span>Textos prontos</h2>
 <h3>WhatsApp — primeira abordagem</h3>
-<div class="fala">Olá, [nome]! Tudo bem? Sou [seu nome], do TemHorario. A gente ajuda clínicas a organizar o atendimento pelo WhatsApp: a Ísis, nossa assistente virtual, responde os pacientes e cuida das marcações seguindo as regras da clínica, e a equipe acompanha tudo num painel. Posso te mostrar em 20 minutos como ficaria na [nome da clínica]?</div>
+<div class="fala">Olá, [nome]! Tudo bem? Sou [seu nome], do AnotaClin. A gente ajuda clínicas a organizar o atendimento pelo WhatsApp: a Ísis, nossa assistente virtual, responde os pacientes e cuida das marcações seguindo as regras da clínica, e a equipe acompanha tudo num painel. Posso te mostrar em 20 minutos como ficaria na [nome da clínica]?</div>
 <h3>WhatsApp — retomada (3 a 5 dias depois)</h3>
-<div class="fala">Oi, [nome]! Passando para saber se faz sentido aquela demonstração do TemHorario. Consigo mostrar com os horários e procedimentos de vocês — [dia] ou [dia] fica bom?</div>
+<div class="fala">Oi, [nome]! Passando para saber se faz sentido aquela demonstração do AnotaClin. Consigo mostrar com os horários e procedimentos de vocês — [dia] ou [dia] fica bom?</div>
 <h3>WhatsApp — depois da demonstração</h3>
 <div class="fala">[Nome], obrigado pelo tempo hoje! Como combinamos, para começar preciso de: horários de funcionamento, profissionais e seus horários, procedimentos com duração e o número do WhatsApp da clínica. Se quiser, mando a lista completa e já marcamos a implantação.</div>
 <h3>Post — apresentação</h3>
-<div class="fala"><b>Arte:</b> Sua agenda também começa no WhatsApp? Conheça o TemHorario.<br>
-<b>Legenda:</b> As mensagens chegam, a equipe consulta horários, confirma marcações e ainda precisa acompanhar cada conversa. Com o TemHorario, a Ísis atende pelo WhatsApp e ajuda a marcar, remarcar e cancelar conforme as regras da clínica. A equipe acompanha tudo pelo painel e assume quando precisa. Fale com a gente! #gestaodeclinicas #secretariavirtual</div>
+<div class="fala"><b>Arte:</b> Sua agenda também começa no WhatsApp? Conheça o AnotaClin.<br>
+<b>Legenda:</b> As mensagens chegam, a equipe consulta horários, confirma marcações e ainda precisa acompanhar cada conversa. Com o AnotaClin, a Ísis atende pelo WhatsApp e ajuda a marcar, remarcar e cancelar conforme as regras da clínica. A equipe acompanha tudo pelo painel e assume quando precisa. Fale com a gente! #gestaodeclinicas #secretariavirtual</div>
 <h3>Post — rotina da equipe</h3>
 <div class="fala"><b>Arte:</b> Conversas no WhatsApp. Agenda organizada. Equipe no controle.<br><b>Legenda:</b> Cada clínica configura horários, profissionais e serviços; a Ísis usa essas regras para atender, e a recepção continua participando quando necessário.</div>
 <h3>Bio do Instagram</h3>
-<div class="fala">TemHorario 🕘 Atendimento pelo WhatsApp + agenda da clínica em um só lugar. Conheça a Ísis, nossa assistente virtual. 👇 Peça sua demonstração</div>
+<div class="fala">AnotaClin 🕘 Atendimento pelo WhatsApp + agenda da clínica em um só lugar. Conheça a Ísis, nossa assistente virtual. 👇 Peça sua demonstração</div>
 <h3>Vídeo curto (20 a 30 s)</h3>
 <ol><li><b>Notificações e agenda aberta:</b> “O atendimento da sua clínica começa no WhatsApp?”</li>
 <li><b>Conversa com a Ísis:</b> “A Ísis conversa com seus clientes e ajuda a marcar, remarcar e cancelar.”</li>
 <li><b>Painel:</b> “E sua equipe acompanha conversas e agenda em um só painel.”</li>
-<li><b>Marca:</b> “TemHorario. Atendimento e agenda mais organizados. Fale com a gente.”</li></ol>
+<li><b>Marca:</b> “AnotaClin. Atendimento e agenda mais organizados. Fale com a gente.”</li></ol>
 </section>
 
 <section class="sec">
@@ -197,6 +197,6 @@ para clínicas e consultórios. Uso interno.</p></div>
 <tr><td>Implantação</td><td>Checklist da seção 11; conectar o WhatsApp.</td><td>Acompanhar a 1ª semana.</td></tr>
 <tr><td>Pós-venda</td><td>Conferir uso após 15 e 30 dias; pedir indicação.</td><td>Indicações e depoimento.</td></tr></table>
 <div class="caixa"><b>Dica:</b> depois de 30 dias de uso, peça permissão para contar a experiência da clínica (com números reais dela). Depoimento verdadeiro vende mais que qualquer promessa — e é a única forma de falar em resultado.</div>
-<p style="margin-top:8mm;font-size:9.5px;color:var(--muted)">Base: docs/DIVULGACAO-TEMHORARIO.md e recursos registrados em docs/PLANO.md. Imagens nos outros materiais são ilustrações com dados fictícios.</p>
+<p style="margin-top:8mm;font-size:9.5px;color:var(--muted)">Base: docs/DIVULGACAO-ANOTACLIN.md e recursos registrados em docs/PLANO.md. Imagens nos outros materiais são ilustrações com dados fictícios.</p>
 </section>
 </body></html>"""

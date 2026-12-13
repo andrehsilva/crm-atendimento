@@ -2,6 +2,8 @@
 
 | Termo | Significado |
 |---|---|
+| **AnotaClin** | Nome da plataforma (painel da clínica, CRM, agenda, site e Admin geral). |
+| **Ísis** | Nome padrão (ajustável por clínica) da assistente virtual que conversa com os pacientes. |
 | **Clínica / Instância / Tenant** | Um cliente da plataforma. Identificado pelo telefone da clínica. |
 | **Multi-tenant** | Várias clínicas no mesmo sistema, cada uma vendo só os próprios dados. |
 | **Paciente** | Pessoa que conversa com a Ísis. Identificado pelo telefone **dentro de uma clínica**. |

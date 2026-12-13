@@ -15,6 +15,6 @@ docs
 docs/*
 !docs/divulgacao/
 docs/divulgacao/*
-!docs/divulgacao/TemHorario-Apresentacao.html
-!docs/divulgacao/TemHorario-Venda.html
+!docs/divulgacao/AnotaClin-Apresentacao.html
+!docs/divulgacao/AnotaClin-Venda.html
 **/qr-*.png

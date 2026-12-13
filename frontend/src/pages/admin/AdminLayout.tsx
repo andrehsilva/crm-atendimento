@@ -13,16 +13,16 @@ const itens = [
 /** Área do admin geral (D30): mesmo visual do painel, menu próprio. Só para o super admin. */
 export function AdminLayout() {
   const { usuario, sair } = useAuth()
-  useEffect(() => { document.title = 'Admin geral · Ísis' }, [])
+  useEffect(() => { document.title = 'Admin geral · AnotaClin' }, [])
   if (!usuario.super_admin) return <Navigate to="/" replace />
 
   return (
     <div className="flex h-full">
       <aside className="flex h-full w-72 shrink-0 flex-col border-r border-line bg-surface">
         <div className="flex items-center gap-3 border-b border-line px-5 py-5">
-          <div className="grid size-11 place-items-center rounded-xl bg-text text-lg font-semibold text-surface">Í</div>
+          <div className="grid size-11 place-items-center rounded-xl bg-primary text-lg font-semibold text-primary-contrast">A</div>
           <div className="leading-tight">
-            <div className="text-lg font-medium">Ísis</div>
+            <div className="text-lg font-medium">AnotaClin</div>
             <div className="text-xs text-muted">Admin da plataforma</div>
           </div>
         </div>

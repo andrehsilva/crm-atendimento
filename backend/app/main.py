@@ -44,7 +44,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="Ísis API", version="0.8.0", lifespan=lifespan,
+    title="AnotaClin API", version="0.8.0", lifespan=lifespan,
     # Em produção a documentação interativa da API fica desligada (não expõe o mapa das rotas)
     docs_url=None if settings.producao else "/docs",
     redoc_url=None if settings.producao else "/redoc",

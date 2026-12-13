@@ -16,7 +16,7 @@ from openai import (APIConnectionError, APIStatusError, APITimeoutError, Authent
 
 from app.config import get_settings
 
-USER_AGENT = "isis-atendimento/0.1"
+USER_AGENT = "anotaclin/0.8"
 
 # estilo "responses" = API Responses da OpenAI; "chat" = Chat Completions (o que Google e OpenRouter aceitam)
 PROVEDORES: dict[str, dict] = {

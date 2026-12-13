@@ -478,7 +478,7 @@ def testar_meta(clinic_id: UUID, conn=Depends(get_conn)):
 
 
 def _modelos(conn, clinic_id: UUID, criar: bool) -> dict:
-    """36C: os modelos do TemHorario na conta da Meta da clínica (criar os que faltam ou só ver a situação)."""
+    """36C: os modelos do AnotaClin na conta da Meta da clínica (criar os que faltam ou só ver a situação)."""
     _existe(conn, clinic_id)
     waba = conexao.estado_meta(conn, clinic_id)["waba_id"]
     if not waba:
@@ -491,7 +491,7 @@ def _modelos(conn, clinic_id: UUID, criar: bool) -> dict:
     return {"modelos": lista, "aprovados": sum(m["situacao"] == "aprovado" for m in lista), "total": len(lista)}
 
 
-@router.get("/clinicas/{clinic_id}/whatsapp/meta/modelos", summary="Situação dos modelos do TemHorario na Meta")
+@router.get("/clinicas/{clinic_id}/whatsapp/meta/modelos", summary="Situação dos modelos do AnotaClin na Meta")
 def ver_modelos(clinic_id: UUID, conn=Depends(get_conn)):
     return _modelos(conn, clinic_id, criar=False)
 

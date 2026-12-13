@@ -4,7 +4,7 @@ from openai import OpenAI
 
 from app.config import Settings
 
-USER_AGENT = "isis-atendimento/0.1"
+USER_AGENT = "anotaclin/0.8"
 
 
 def cliente_llm(s: Settings, sessao: str) -> OpenAI:

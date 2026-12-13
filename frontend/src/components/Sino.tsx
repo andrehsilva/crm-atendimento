@@ -70,7 +70,7 @@ export function Sino() {
 
   // número no título da aba: "(2) Clínica Rodrigues · Painel"
   useEffect(() => {
-    document.title = `${contador ? `(${contador}) ` : ''}${clinica.name} · Painel`
+    document.title = `${contador ? `(${contador}) ` : ''}${clinica.name} · AnotaClin`
   }, [contador, clinica.name])
 
   // som só quando aumenta o número de conversas aguardando a equipe (não toca ao abrir o painel)

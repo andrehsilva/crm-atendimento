@@ -21,14 +21,14 @@ def venda(contato):
     return f"""<!doctype html><html lang="pt-BR"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TemHorario · Material de venda</title>
-<meta name="description" content="Atendimento pelo WhatsApp e agenda da clínica em um só lugar. Conheça o TemHorario.">
+<title>AnotaClin · Material de venda</title>
+<meta name="description" content="Atendimento pelo WhatsApp e agenda da clínica em um só lugar. Conheça o AnotaClin.">
 <style>{CSS}{WEB}{LAYOUT}</style>
 </head><body>
 
 <header class="hero" id="top">
   <div class="wrap hero-bar">
-    <a href="#top" aria-label="TemHorario">{logo(38, cor_texto="#fff")}</a>
+    <a href="#top" aria-label="AnotaClin">{logo(38, cor_texto="#fff")}</a>
     <span class="hero-tag">Para clínicas e consultórios</span>
     <a class="btn btn-primary btn-sm" href="{wpp}" target="_blank" rel="noopener">Falar com a gente</a>
   </div>
@@ -125,7 +125,7 @@ def venda(contato):
 
 <footer class="footer">
   <div class="wrap">
-    <a href="#top" aria-label="TemHorario">{logo(26, cor_texto="#fff")}</a>
+    <a href="#top" aria-label="AnotaClin">{logo(26, cor_texto="#fff")}</a>
     <small>Conexão com o WhatsApp por integração não oficial (WAHA). Imagens ilustrativas com dados fictícios.</small>
   </div>
 </footer>

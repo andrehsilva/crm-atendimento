@@ -355,7 +355,7 @@ def test_catalogo_parametros_batem_com_os_exemplos():
         pedido = modelos_meta.pedido_de_criacao(m)
         assert pedido["language"] == "pt_BR" and pedido["category"] in ("UTILITY", "MARKETING")
         assert all(len(b) <= 25 for b in m.botoes)
-    assert modelos_meta.CATALOGO["temhorario_aniversario"].rodape  # marketing sempre com "PARAR"
+    assert modelos_meta.CATALOGO["anotaclin_aniversario"].rodape  # marketing sempre com "PARAR"
     assert set(modelos_meta.POR_TIPO) >= {"lembrete", "confirmacao", "remarcacao", "cancelamento", "aniversario",
                                           "pos_consulta", "retorno", "tratamento"}
 
@@ -366,7 +366,7 @@ def test_parametro_sem_quebra_de_linha_e_nunca_vazio():
 
 
 def test_botoes_do_lembrete_valem_como_resposta():
-    assert [R.resposta_ao_lembrete(b) for b in modelos_meta.CATALOGO["temhorario_lembrete"].botoes] == [
+    assert [R.resposta_ao_lembrete(b) for b in modelos_meta.CATALOGO["anotaclin_lembrete"].botoes] == [
         "confirmar", "remarcar", "cancelar"]
 
 
@@ -386,7 +386,7 @@ def test_montar_modelos_da_agenda_e_campanha_sem_modelo(conn, clinica):
     cl = S.carregar_clinica(conn, clinica.id)
     o = {"kind": "lembrete", "patient_id": c["patient_id"], "appointment_id": c["id"]}
     modelo, params, texto = modelos_meta.montar(conn, cl, o)
-    assert modelo.nome == "temhorario_lembrete"
+    assert modelo.nome == "anotaclin_lembrete"
     assert params[0] == "Rita" and params[1] == cl["name"] and "24/11 às 09:00" in params[2] and "Dra. A" in params[3]
     assert "{{" not in texto and "Rita" in texto
 
@@ -418,7 +418,7 @@ def test_fila_fora_da_janela_sai_como_modelo(conn, clinica):
     chamadas: list = []
     assert envio.enviar_pendentes(SemCommit(conn), AGORA, cliente=_meta_falsa(chamadas), s=_cfg(), so_clinica=clinica.id) == 1
     corpo = json.loads(chamadas[0].content)
-    assert corpo["type"] == "template" and corpo["template"]["name"] == "temhorario_aniversario"
+    assert corpo["type"] == "template" and corpo["template"]["name"] == "anotaclin_aniversario"
     assert corpo["template"]["language"]["code"] == "pt_BR"
     assert [p["text"] for p in corpo["template"]["components"][0]["parameters"]][0] == "Rita"
     st, ext = conn.execute("select status, external_id from outbound_messages where id = %s", (oid,)).fetchone()
@@ -467,15 +467,15 @@ def test_resumo_do_dia_na_meta_vai_como_modelo():
     resumo_dia._mandar(_meta_falsa(chamadas), "s", "+5511977776666", texto, "Dra. A", as_(24, 9).date(),
                        {"name": "Clínica Teste"})
     corpo = json.loads(chamadas[0].content)
-    assert corpo["to"] == "5511977776666" and corpo["template"]["name"] == "temhorario_resumo_dia"
+    assert corpo["to"] == "5511977776666" and corpo["template"]["name"] == "anotaclin_resumo_dia"
     params = [p["text"] for p in corpo["template"]["components"][0]["parameters"]]
     assert params[:3] == ["Dra. A", "terça-feira, 24/11", "Clínica Teste"]
     assert "09:00 · Rita · Limpeza ✅" in params[3] and "\n" not in params[3]
 
 
 def test_criar_modelos_que_faltam_e_situacao():
-    existentes = [{"name": "temhorario_lembrete", "language": "pt_BR", "status": "APPROVED"},
-                  {"name": "temhorario_aniversario", "language": "pt_BR", "status": "REJECTED",
+    existentes = [{"name": "anotaclin_lembrete", "language": "pt_BR", "status": "APPROVED"},
+                  {"name": "anotaclin_aniversario", "language": "pt_BR", "status": "REJECTED",
                    "rejected_reason": "INVALID_FORMAT"}]
     criados: list = []
 
@@ -488,12 +488,12 @@ def test_criar_modelos_que_faltam_e_situacao():
             return {"id": "1", "status": "PENDING"}
 
     lista = {m["nome"]: m for m in modelos_meta.criar_faltantes(Falso(), WABA_ID)}
-    assert "temhorario_lembrete" not in criados and "temhorario_aniversario" not in criados  # já existem
+    assert "anotaclin_lembrete" not in criados and "anotaclin_aniversario" not in criados  # já existem
     assert len(criados) == len(modelos_meta.CATALOGO) - 2
-    assert lista["temhorario_lembrete"]["situacao"] == "aprovado"
-    assert lista["temhorario_aniversario"]["situacao"] == "recusado"
-    assert lista["temhorario_aniversario"]["motivo"] == "INVALID_FORMAT"
-    assert lista["temhorario_confirmacao"]["situacao"] == "em análise"
+    assert lista["anotaclin_lembrete"]["situacao"] == "aprovado"
+    assert lista["anotaclin_aniversario"]["situacao"] == "recusado"
+    assert lista["anotaclin_aniversario"]["motivo"] == "INVALID_FORMAT"
+    assert lista["anotaclin_confirmacao"]["situacao"] == "em análise"
 
 
 # ---------------------------------------------------------------------------

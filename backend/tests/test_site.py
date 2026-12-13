@@ -80,11 +80,11 @@ def test_site_nao_mostra_dado_de_paciente(cliente, conn, clinica):  # noqa: F811
 def test_materiais_de_apresentacao_e_venda_sao_publicos():
     anon = TestClient(app)
     for rota, titulo in (
-        ("/apresentacao", "TemHorario · Apresentação"),
-        ("/apresentacao/", "TemHorario · Apresentação"),
-        ("/venda", "TemHorario · Material de venda"),
-        ("/venda/", "TemHorario · Material de venda"),
-        ("/vendas", "TemHorario · Material de venda"),
+        ("/apresentacao", "AnotaClin · Apresentação"),
+        ("/apresentacao/", "AnotaClin · Apresentação"),
+        ("/venda", "AnotaClin · Material de venda"),
+        ("/venda/", "AnotaClin · Material de venda"),
+        ("/vendas", "AnotaClin · Material de venda"),
     ):
         r = anon.get(rota)
         assert r.status_code == 200

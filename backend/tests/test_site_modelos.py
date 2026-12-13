@@ -84,9 +84,9 @@ def _dados_exemplo(*, com_foto: bool = True, equipe_no_topo: bool = True, ordem:
         "ordem": ordem_final,
         "nav": [{"id": f"sec-{x}", "rotulo": rotulos_nav[x]} for x in ordem_final],
         "hoje": 1,
-        "painel_url": "https://temhorario.sacadaweb.com.br",
-        "url": "https://temhorario.sacadaweb.com.br/site/rodrigues",
-        "imagem_url": "https://temhorario.sacadaweb.com.br/site/rodrigues/logo?v=1",
+        "painel_url": "https://anotaclin.sacadaweb.com.br",
+        "url": "https://anotaclin.sacadaweb.com.br/site/rodrigues",
+        "imagem_url": "https://anotaclin.sacadaweb.com.br/site/rodrigues/logo?v=1",
         "plataforma": "Ísis",
         "schema_tipo": "Dentist",
     }

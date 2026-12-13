@@ -1,4 +1,4 @@
-# Ísis em UM serviço só (Easypanel): o backend FastAPI também entrega o painel React compilado.
+# AnotaClin em UM serviço só (Easypanel): o backend FastAPI também entrega o painel React compilado.
 # O Easypanel cuida do domínio e do HTTPS. Porta do container: 8000.
 # (A opção com dois serviços — backend + Caddy — continua em docker-compose.yml.)
 
@@ -9,8 +9,8 @@ COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
 RUN npm run build
-COPY docs/divulgacao/TemHorario-Apresentacao.html /web/dist/apresentacao
-COPY docs/divulgacao/TemHorario-Venda.html /web/dist/venda
+COPY docs/divulgacao/AnotaClin-Apresentacao.html /web/dist/apresentacao
+COPY docs/divulgacao/AnotaClin-Venda.html /web/dist/venda
 
 # 2) Backend
 FROM python:3.12-slim
@@ -31,8 +31,8 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY backend/app ./app
 COPY backend/scripts ./scripts
 COPY supabase /app/supabase
-COPY docs/divulgacao/TemHorario-Apresentacao.html /app/docs/divulgacao/TemHorario-Apresentacao.html
-COPY docs/divulgacao/TemHorario-Venda.html /app/docs/divulgacao/TemHorario-Venda.html
+COPY docs/divulgacao/AnotaClin-Apresentacao.html /app/docs/divulgacao/AnotaClin-Apresentacao.html
+COPY docs/divulgacao/AnotaClin-Venda.html /app/docs/divulgacao/AnotaClin-Venda.html
 COPY --from=painel /web/dist /app/frontend/dist
 
 RUN useradd --system --uid 10001 --home /app isis && chown -R isis /app

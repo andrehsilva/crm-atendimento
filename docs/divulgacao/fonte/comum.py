@@ -1,4 +1,4 @@
-"""Peças comuns dos materiais de venda do TemHorario: estilo, marca e telas ilustrativas (dados fictícios)."""
+"""Peças comuns dos materiais de venda do AnotaClin: estilo, marca e telas ilustrativas (dados fictícios)."""
 
 import base64
 import pathlib
@@ -236,7 +236,7 @@ body{background:#fff}
 }
 """
 
-_LOGOS = pathlib.Path(__file__).resolve().parents[2] / "temhorario"  # docs/temhorario (logo oficial)
+_LOGOS = pathlib.Path(__file__).resolve().parents[2] / "anotaclin"  # docs/anotaclin (logo oficial)
 
 
 def _img_svg(nome: str) -> str:
@@ -244,12 +244,12 @@ def _img_svg(nome: str) -> str:
 
 
 def logo(tam=34, texto=True, cor_texto="var(--text)"):
-    """Logo oficial de docs/temhorario. `tam` = altura em px. Fundo escuro (texto branco) usa a versão negativa."""
+    """Logo oficial de docs/anotaclin. `tam` = altura em px. Fundo escuro (texto branco) usa a versão negativa."""
     if not texto:
-        return f'<img class="marca" src="{_img_svg("temhorario-icone.svg")}" alt="TemHorario" style="height:{tam}px;width:{tam}px">'
+        return f'<img class="marca" src="{_img_svg("anotaclin-icone.svg")}" alt="AnotaClin" style="height:{tam}px;width:{tam}px">'
     claro = str(cor_texto).lower() in ("#fff", "#ffffff", "white")
-    arq = "temhorario-logo-negativo.svg" if claro else "temhorario-logo.svg"
-    return f'<img class="marca" src="{_img_svg(arq)}" alt="TemHorario" style="height:{tam}px;width:auto">'
+    arq = "anotaclin-logo-negativo.svg" if claro else "anotaclin-logo.svg"
+    return f'<img class="marca" src="{_img_svg(arq)}" alt="AnotaClin" style="height:{tam}px;width:auto">'
 
 
 def link_whatsapp(contato: str) -> str:

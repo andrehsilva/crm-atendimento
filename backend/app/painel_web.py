@@ -4,7 +4,7 @@ Só liga quando a pasta do painel compilado existe (no Dockerfile da raiz ela ve
 em desenvolvimento o Vite continua servindo as telas e isto fica desligado).
 
 - /assets/*: arquivos com nome versionado → cache longo.
-- /apresentacao, /venda e /vendas: páginas públicas do TemHorario (text/html explícito).
+- /apresentacao, /venda e /vendas: páginas públicas do AnotaClin (text/html explícito).
 - Qualquer outra rota que não seja da API abre o index.html (aplicação de página única).
 - Rotas da API que não existem continuam respondendo 404 em JSON (não viram tela).
 """
@@ -18,13 +18,13 @@ from starlette.middleware.gzip import GZipMiddleware
 
 DA_API = ("api/", "webhooks/", "site/", "health")
 
-# Páginas públicas do TemHorario. No build ficam sem extensão na pasta do painel;
+# Páginas públicas do AnotaClin. No build ficam sem extensão na pasta do painel;
 # em desenvolvimento são lidas de docs/divulgacao. O text/html é explícito porque
 # arquivo sem extensão sairia como octet-stream e o navegador baixaria em vez de abrir.
 MATERIAIS = {
-    "apresentacao": ("apresentacao", "TemHorario-Apresentacao.html"),
-    "venda": ("venda", "TemHorario-Venda.html"),
-    "vendas": ("venda", "TemHorario-Venda.html"),  # apelido: /vendas também abre o material de venda
+    "apresentacao": ("apresentacao", "AnotaClin-Apresentacao.html"),
+    "venda": ("venda", "AnotaClin-Venda.html"),
+    "vendas": ("venda", "AnotaClin-Venda.html"),  # apelido: /vendas também abre o material de venda
 }
 
 CABECALHOS_MATERIAL = {

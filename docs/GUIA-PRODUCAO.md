@@ -1,6 +1,6 @@
-# Guia de produção da Ísis
+# Guia de produção do AnotaClin
 
-Como colocar a Ísis no ar no **seu servidor (o mesmo do WAHA)**, com HTTPS (D37). Siga na ordem.
+Como colocar o AnotaClin no ar no **seu servidor (o mesmo do WAHA)**, com HTTPS (D37). Siga na ordem.
 Usa **Easypanel**? Faça o passo 1 e os passos 5–11, e troque os passos 2, 3 e 4 pelo **passo 12**.
 Cada passo diz **o que fazer** e **como conferir** que deu certo.
 

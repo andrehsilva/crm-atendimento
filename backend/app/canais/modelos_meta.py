@@ -2,7 +2,7 @@
 
 Regra da Meta: fora da janela de 24 h (contada da última mensagem que o cliente mandou) só sai **modelo aprovado**.
 - Janela aberta → sai o texto de sempre (o mesmo do WAHA), como mensagem comum.
-- Janela fechada → sai o modelo do TemHorario para aquele tipo, com as partes variáveis (nome, data, profissional…).
+- Janela fechada → sai o modelo do AnotaClin para aquele tipo, com as partes variáveis (nome, data, profissional…).
 
 O catálogo é fixo e igual para todas as clínicas: criamos os modelos na conta da Meta da clínica (botão no Admin geral)
 e a Meta aprova cada um. Os textos editáveis da clínica (aniversário, pós-consulta…) valem dentro da janela; fora dela
@@ -33,39 +33,39 @@ class Modelo:
 
 
 CATALOGO: dict[str, Modelo] = {m.nome: m for m in (
-    Modelo("temhorario_lembrete", "UTILITY",
+    Modelo("anotaclin_lembrete", "UTILITY",
            "Olá, {{1}}! Passando para lembrar do seu horário na {{2}}.\n\n📅 {{3}}\n{{4}}\n\nPode confirmar?",
            ("Ana", "Clínica Sorriso", "terça-feira, 24/11 às 09:00", "🦷 Limpeza com Dra. Paula"),
            botoes=("Confirmar", "Remarcar", "Cancelar"), tipos=("lembrete",)),
-    Modelo("temhorario_confirmacao", "UTILITY",
+    Modelo("anotaclin_confirmacao", "UTILITY",
            "Olá, {{1}}! Seu horário na {{2}} está marcado ✅\n\n📅 {{3}}\n{{4}}\n📍 {{5}}\n\n"
            "Precisa remarcar ou cancelar? É só responder esta mensagem.",
            ("Ana", "Clínica Sorriso", "terça-feira, 24/11 às 09:00", "🦷 Limpeza com Dra. Paula", "Rua das Flores, 100"),
            tipos=("confirmacao",)),
-    Modelo("temhorario_remarcacao", "UTILITY",
+    Modelo("anotaclin_remarcacao", "UTILITY",
            "Olá, {{1}}! Seu horário na {{2}} foi remarcado 🔄\n\nAntes: {{3}}\nAgora: 📅 {{4}}\n{{5}}",
            ("Ana", "Clínica Sorriso", "segunda-feira, 23/11 às 10:00", "terça-feira, 24/11 às 09:00",
             "🦷 Limpeza com Dra. Paula"), tipos=("remarcacao",)),
-    Modelo("temhorario_cancelamento", "UTILITY",
+    Modelo("anotaclin_cancelamento", "UTILITY",
            "Olá, {{1}}. Seu horário de {{2}} na {{3}} foi cancelado.\n\n"
            "Quando quiser marcar uma nova data, é só responder esta mensagem.",
            ("Ana", "terça-feira, 24/11 às 09:00", "Clínica Sorriso"), tipos=("cancelamento",)),
-    Modelo("temhorario_pos_consulta", "UTILITY",
+    Modelo("anotaclin_pos_consulta", "UTILITY",
            "Olá, {{1}}! Aqui é da {{2}}. Como você está depois do atendimento? "
            "Se precisar de algo, é só responder esta mensagem.",
            ("Ana", "Clínica Sorriso"), tipos=("pos_consulta",)),
-    Modelo("temhorario_tratamento", "UTILITY",
+    Modelo("anotaclin_tratamento", "UTILITY",
            "Olá, {{1}}! Aqui é da {{2}}. Já podemos seguir com o seu tratamento. "
            "Quer marcar o próximo horário? É só responder esta mensagem.",
            ("Ana", "Clínica Sorriso"), tipos=("tratamento",)),
-    Modelo("temhorario_retorno", "MARKETING",
+    Modelo("anotaclin_retorno", "MARKETING",
            "Olá, {{1}}! Já está na hora do seu retorno na {{2}}. "
            "Quer que a gente veja um horário para você? É só responder esta mensagem.",
            ("Ana", "Clínica Sorriso"), rodape=RODAPE_PARAR, tipos=("retorno",)),
-    Modelo("temhorario_aniversario", "MARKETING",
+    Modelo("anotaclin_aniversario", "MARKETING",
            "Feliz aniversário, {{1}}! 🎉 Toda a equipe da {{2}} deseja um novo ano cheio de saúde e alegria.",
            ("Ana", "Clínica Sorriso"), rodape=RODAPE_PARAR, tipos=("aniversario",)),
-    Modelo("temhorario_resumo_dia", "UTILITY",
+    Modelo("anotaclin_resumo_dia", "UTILITY",
            "Bom dia, {{1}}! Sua agenda de {{2}} na {{3}}: {{4}}",
            ("Dra. Paula", "terça-feira, 24/11", "Clínica Sorriso", "09:00 Ana (Limpeza) · 10:00 Bruno (Avaliação)")),
 )}
@@ -138,7 +138,7 @@ def resumo_dia(prof_nome: str, dia: date, clinica: dict, texto: str) -> tuple[Mo
     from app.painel.avisos import DIAS
 
     linhas = [ln.strip() for ln in texto.splitlines()[2:] if ln.strip()]  # "Bom dia" e "Hoje…" já estão no modelo
-    modelo = CATALOGO["temhorario_resumo_dia"]
+    modelo = CATALOGO["anotaclin_resumo_dia"]
     params = [_param(prof_nome), _param(f"{DIAS[dia.weekday()]}, {dia:%d/%m}"), _param(clinica["name"]),
               _param(" · ".join(linhas))]
     return modelo, params, renderizar(modelo, params)
@@ -195,7 +195,7 @@ ESPERA_MAXIMA = timedelta(days=3)
 
 
 def nome_modelo_campanha(campanha_id) -> str:
-    return f"temhorario_campanha_{str(campanha_id).replace('-', '')[:12]}"
+    return f"anotaclin_campanha_{str(campanha_id).replace('-', '')[:12]}"
 
 
 def texto_campanha(texto: str, nome_clinica: str) -> str:

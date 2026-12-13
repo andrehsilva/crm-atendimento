@@ -44,18 +44,18 @@ def test_sem_painel_compilado_fica_desligado(tmp_path):
 
 
 def test_materiais_saem_como_html_e_nao_como_download(tmp_path, monkeypatch):
-    (tmp_path / "apresentacao").write_text("<!doctype html><title>TemHorario · Apresentação</title>", encoding="utf-8")
-    (tmp_path / "venda").write_text("<!doctype html><title>TemHorario · Material de venda</title>", encoding="utf-8")
+    (tmp_path / "apresentacao").write_text("<!doctype html><title>AnotaClin · Apresentação</title>", encoding="utf-8")
+    (tmp_path / "venda").write_text("<!doctype html><title>AnotaClin · Material de venda</title>", encoding="utf-8")
     monkeypatch.setenv("PAINEL_DIST", str(tmp_path))
     app = FastAPI()
     assert servir_materiais(app) is True
     c = TestClient(app)
     for rota, titulo in (
-        ("/apresentacao", "TemHorario · Apresentação"),
-        ("/apresentacao/", "TemHorario · Apresentação"),
-        ("/venda", "TemHorario · Material de venda"),
-        ("/venda/", "TemHorario · Material de venda"),
-        ("/vendas", "TemHorario · Material de venda"),
+        ("/apresentacao", "AnotaClin · Apresentação"),
+        ("/apresentacao/", "AnotaClin · Apresentação"),
+        ("/venda", "AnotaClin · Material de venda"),
+        ("/venda/", "AnotaClin · Material de venda"),
+        ("/vendas", "AnotaClin · Material de venda"),
     ):
         r = c.get(rota)
         assert r.status_code == 200
@@ -72,4 +72,4 @@ def test_materiais_caem_para_docs_no_desenvolvimento(tmp_path, monkeypatch):
     r = TestClient(app).get("/apresentacao")
     assert r.status_code == 200
     assert r.headers["content-type"].startswith("text/html")
-    assert "TemHorario · Apresentação" in r.text
+    assert "AnotaClin · Apresentação" in r.text

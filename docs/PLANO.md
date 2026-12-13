@@ -271,7 +271,7 @@ Situação com um selo só (webhook certo / desalinhado → "Corrigir webhook").
 servidor nem webhook. Pré-requisito: `WAHA_API_KEY` fixa no serviço do WAHA (sem ela o WAHA gera outra a cada reinício).
 
 ## Etapa 32 — Desempenho (cache) ✅ (26/11/2026; D125, D126)
-**Antes** (temhorario, VPS em Helsinque × banco em São Paulo, ~0,18 s por ida e volta): dados da clínica 3,9 s ·
+**Antes** (anotaclin, VPS em Helsinque × banco em São Paulo, ~0,18 s por ida e volta): dados da clínica 3,9 s ·
 dashboard 3,2 s · kanban 2,0 s · clientes 2,0 s · /auth/me 1,2 s.
 - Painel: telas guardadas 5 min + na aba do navegador; pré-carrega CRM e Clientes; atualiza tudo se o tempo real cair e voltar.
 - Servidor: login numa consulta só (eram 3) e guardado 30 s; dados da clínica (18 consultas), cadastros e lista de
@@ -327,7 +327,7 @@ Só no celular (tela < 768 px); no computador nada muda.
   caminho de sempre). Ainda sem "visto/digitando" na Meta e sem modelos fora da janela de 24 h (36C).
 
 ## Etapa 36C — WhatsApp oficial: modelos e janela de 24 h ✅ (27/11/2026; D131; branch `whatsapp-oficial`)
-- Janela aberta (cliente escreveu nas últimas 24 h) → sai o texto de sempre. Fechada → sai o **modelo aprovado** do TemHorario.
+- Janela aberta (cliente escreveu nas últimas 24 h) → sai o texto de sempre. Fechada → sai o **modelo aprovado** do AnotaClin.
 - Catálogo fixo de 9 modelos (pt_BR): lembrete (com botões Confirmar · Remarcar · Cancelar), confirmação, remarcação,
   cancelamento, pós-consulta, tratamento e resumo do dia (utilidade); retorno e aniversário (marketing, com "Responda PARAR").
 - Admin geral (API): criar na conta da Meta da clínica os modelos que faltam e ver a situação (aprovado, em análise, recusado + motivo).

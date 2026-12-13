@@ -36,7 +36,7 @@ def conexoes(contato):
         for t, q, vq, o, vo in COMPARA)
     return f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TemHorario · Duas formas de conectar o WhatsApp</title>
+<title>AnotaClin · Duas formas de conectar o WhatsApp</title>
 <style>{CSS}
 @page{{size:A4;margin:0}}
 body{{background:#e9e6e2}}
@@ -117,11 +117,11 @@ table.cmp{{display:block;overflow-x:auto}}}}
     {logo(34, cor_texto="#fff")}
     <span class="tag">Guia para a clínica</span>
     <h1>Duas formas de conectar <em>o WhatsApp da sua clínica.</em></h1>
-    <p>O TemHorario funciona com uma conexão rápida pelo QR code ou com o WhatsApp oficial da Meta. Aqui você vê o que
+    <p>O AnotaClin funciona com uma conexão rápida pelo QR code ou com o WhatsApp oficial da Meta. Aqui você vê o que
     cada uma oferece, o que se ganha e o que se abre mão — para escolher com calma o que faz mais sentido hoje.</p>
   </div>
 
-  <div class="igual"><span class="ic">🤝</span><div><b>Nas duas, o TemHorario é o mesmo:</b> a Ísis atende, marca, remarca e
+  <div class="igual"><span class="ic">🤝</span><div><b>Nas duas, o AnotaClin é o mesmo:</b> a Ísis atende, marca, remarca e
   cancela; a equipe acompanha tudo no painel, com agenda, CRM, lembretes, aniversário e relatórios. Muda só o caminho por
   onde as mensagens passam — e <b>dá para trocar depois</b>.</div></div>
 
@@ -130,7 +130,7 @@ table.cmp{{display:block;overflow-x:auto}}}}
       <div class="ic">📱</div>
       <h2>Conexão pelo QR code</h2>
       <div class="sub">Integração não oficial · como o WhatsApp Web</div>
-      <p class="resumo">O celular da clínica lê um QR code e o número passa a conversar também pelo TemHorario.</p>
+      <p class="resumo">O celular da clínica lê um QR code e o número passa a conversar também pelo AnotaClin.</p>
       <h4>Ganhos</h4>
       <ul class="pc">{_lista(["Sem custo por mensagem.", "Ativa no mesmo dia.", "O número continua no celular.",
                               "Textos e campanhas sempre livres, do jeito da clínica."], "mais")}</ul>
@@ -143,7 +143,7 @@ table.cmp{{display:block;overflow-x:auto}}}}
       <div class="ic">✔</div>
       <h2>WhatsApp oficial (Meta)</h2>
       <div class="sub">API oficial do WhatsApp · conta da própria clínica</div>
-      <p class="resumo">A clínica tem uma conta comercial oficial na Meta e o TemHorario se conecta a ela.</p>
+      <p class="resumo">A clínica tem uma conta comercial oficial na Meta e o AnotaClin se conecta a ela.</p>
       <h4>Ganhos</h4>
       <ul class="pc">{_lista(["Conexão oficial: sem risco de bloqueio por integração não oficial.",
                               "Mais estável, sem depender de celular conectado.",
@@ -175,7 +175,7 @@ table.cmp{{display:block;overflow-x:auto}}}}
     <div>
       <h3>No WhatsApp oficial, o custo é da clínica — e fica à vista</h3>
       <p>A Meta cobra por mensagem enviada pela clínica, no cartão que a própria clínica cadastra na conta da Meta.
-      O TemHorario não intermedia esse pagamento. Para não ter surpresa:</p>
+      O AnotaClin não intermedia esse pagamento. Para não ter surpresa:</p>
       <ul>
         <li>o painel mostra, todo mês, quantas mensagens foram cobradas e o gasto estimado;</li>
         <li>as mensagens que os clientes mandam não são cobradas;</li>
@@ -195,7 +195,7 @@ table.cmp{{display:block;overflow-x:auto}}}}
       <h3>📱 Conexão pelo QR code faz sentido se…</h3>
       <ul>
         <li>a clínica quer começar ainda esta semana;</li>
-        <li>não quer nenhum custo além do TemHorario;</li>
+        <li>não quer nenhum custo além do AnotaClin;</li>
         <li>o número também é usado no celular para outras conversas;</li>
         <li>aceita o risco de, eventualmente, ter que reconectar ou trocar o número.</li>
       </ul>
@@ -220,7 +220,7 @@ table.cmp{{display:block;overflow-x:auto}}}}
     <div class="of"><b>✔ WhatsApp oficial</b><ol>
       <li>A clínica cria ou usa a conta do negócio na Meta e faz a verificação da empresa.</li>
       <li>O número é registrado no WhatsApp oficial e a clínica cadastra o cartão na Meta.</li>
-      <li>Conectamos o TemHorario e enviamos os modelos de mensagem para a Meta aprovar.</li>
+      <li>Conectamos o AnotaClin e enviamos os modelos de mensagem para a Meta aprovar.</li>
       <li>Com tudo aprovado, conversa de teste com a Ísis e pronto.</li></ol></div>
   </div>
 
@@ -239,7 +239,7 @@ table.cmp{{display:block;overflow-x:auto}}}}
     <p>Conte quantos clientes a clínica atende por mês e como usa o WhatsApp hoje. A gente indica o caminho e mostra
     as duas opções funcionando.</p></div>
     <div class="bt">Fale com a gente<small>{contato}</small></div></div>
-  <p class="nota">WhatsApp e Meta são marcas da Meta Platforms. O TemHorario não é afiliado à Meta. Os valores cobrados
+  <p class="nota">WhatsApp e Meta são marcas da Meta Platforms. O AnotaClin não é afiliado à Meta. Os valores cobrados
   no WhatsApp oficial seguem a tabela da Meta, que pode mudar.</p>
   {_rodape(3)}
 </section>

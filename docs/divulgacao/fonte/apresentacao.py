@@ -35,14 +35,14 @@ def apresentacao(contato):
     return f"""<!doctype html><html lang="pt-BR"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TemHorario · Apresentação</title>
-<meta name="description" content="Atendimento pelo WhatsApp e agenda da clínica em um só lugar. Conheça a Ísis, a assistente virtual do TemHorario.">
+<title>AnotaClin · Apresentação</title>
+<meta name="description" content="Atendimento pelo WhatsApp e agenda da clínica em um só lugar. Conheça a Ísis, a assistente virtual do AnotaClin.">
 <style>{CSS}{WEB}{LAYOUT}</style>
 </head><body>
 
 <header class="hero" id="top">
   <div class="wrap hero-bar">
-    <a href="#top" aria-label="TemHorario">{logo(38, cor_texto="#fff")}</a>
+    <a href="#top" aria-label="AnotaClin">{logo(38, cor_texto="#fff")}</a>
     <nav class="hero-nav" aria-label="Seções">
       <a href="#problema">O problema</a>
       <a href="#solucao">A Ísis</a>
@@ -259,7 +259,7 @@ def apresentacao(contato):
 
 <footer class="footer">
   <div class="wrap">
-    <a href="#top" aria-label="TemHorario">{logo(26, cor_texto="#fff")}</a>
+    <a href="#top" aria-label="AnotaClin">{logo(26, cor_texto="#fff")}</a>
     <small>Atendimento e agenda para clínicas. Imagens ilustrativas com dados fictícios.</small>
   </div>
 </footer>

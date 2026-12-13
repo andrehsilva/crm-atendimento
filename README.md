@@ -1,8 +1,6 @@
-# Ísis — Atendente virtual para clínicas odontológicas
+# AnotaClin — Atendimento inteligente e agenda para clínicas
 
-Ísis conversa com pacientes por chat, consulta a agenda, **marca, remarca e cancela**
-consultas e **dispara confirmações e lembretes**. A plataforma é **multi-tenant**: uma
-mesma instalação atende várias clínicas, cada uma com layout, regras e canais próprios.
+O **AnotaClin** junta o atendimento pelo WhatsApp, o CRM e a agenda da clínica em um só lugar. A **Ísis** (assistente virtual configurável por clínica) conversa com pacientes por chat, consulta a agenda, **marca, remarca e cancela** atendimentos e **dispara confirmações e lembretes**. A plataforma é **multi-tenant**: uma mesma instalação atende várias clínicas, cada uma com layout, regras e canais próprios.
 
 > Status: **1ª versão concluída (Etapas 0–8)** — bateria 25 de 25, pronta para produção. Para colocar no ar: [docs/GUIA-PRODUCAO.md](docs/GUIA-PRODUCAO.md).
 >

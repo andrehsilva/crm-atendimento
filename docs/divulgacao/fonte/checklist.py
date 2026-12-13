@@ -52,7 +52,7 @@ def checklist(contato):
 
     return f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TemHorario · Checklist de implantação</title>
+<title>AnotaClin · Checklist de implantação</title>
 <style>{CSS}
 @page{{size:A4;margin:0}}
 body{{background:#e9e6e2}}
@@ -254,7 +254,7 @@ input[type=checkbox]:checked::after{{content:'';width:4px;height:7px;border:soli
 
   <h3 class="tit" style="margin-top:8mm">Depois que você enviar</h3>
   <div class="linha-tempo">
-    <div><span class="p">1</span><b>Configuramos</b><p>Montamos a clínica no TemHorario com o que veio neste checklist.</p></div>
+    <div><span class="p">1</span><b>Configuramos</b><p>Montamos a clínica no AnotaClin com o que veio neste checklist.</p></div>
     <div><span class="p">2</span><b>Revisamos juntos</b><p>Mostramos a agenda e as mensagens, e ajustamos o que precisar.</p></div>
     <div><span class="p">3</span><b>Ativamos o WhatsApp</b><p>QR code ou conexão oficial, e uma conversa de teste com a Ísis.</p></div>
     <div><span class="p">4</span><b>Equipe no painel</b><p>Cada pessoa entra com o seu acesso e aprende o dia a dia.</p></div>

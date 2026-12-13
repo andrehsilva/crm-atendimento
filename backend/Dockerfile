@@ -19,8 +19,8 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY backend/app ./app
 COPY backend/scripts ./scripts
 COPY supabase /app/supabase
-COPY docs/divulgacao/TemHorario-Apresentacao.html /app/docs/divulgacao/TemHorario-Apresentacao.html
-COPY docs/divulgacao/TemHorario-Venda.html /app/docs/divulgacao/TemHorario-Venda.html
+COPY docs/divulgacao/AnotaClin-Apresentacao.html /app/docs/divulgacao/AnotaClin-Apresentacao.html
+COPY docs/divulgacao/AnotaClin-Venda.html /app/docs/divulgacao/AnotaClin-Venda.html
 
 # Não roda como root
 RUN useradd --system --uid 10001 --home /app isis && chown -R isis /app

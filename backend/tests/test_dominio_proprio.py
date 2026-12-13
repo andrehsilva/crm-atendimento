@@ -22,9 +22,9 @@ def test_validar_dominio_normaliza_e_recusa_invalidos_ou_plataforma(monkeypatch)
         D,
         "get_settings",
         lambda: SimpleNamespace(
-            frontend_origin="https://temhorario.sacadaweb.com.br",
-            public_base_url="https://temhorario.sacadaweb.com.br",
-            site_base_url="https://temhorario.sacadaweb.com.br/site",
+            frontend_origin="https://anotaclin.sacadaweb.com.br",
+            public_base_url="https://anotaclin.sacadaweb.com.br",
+            site_base_url="https://anotaclin.sacadaweb.com.br/site",
         ),
     )
 
@@ -45,8 +45,8 @@ def test_validar_dominio_normaliza_e_recusa_invalidos_ou_plataforma(monkeypatch)
         "localhost",
         "meuservidor.local",
         "semponto",
-        "temhorario.sacadaweb.com.br",
-        "www.temhorario.sacadaweb.com.br",
+        "anotaclin.sacadaweb.com.br",
+        "www.anotaclin.sacadaweb.com.br",
     ):
         with pytest.raises(AgendaError) as exc:
             D.validar_dominio(invalido)
@@ -113,16 +113,16 @@ def test_instrucoes_e_verificacao_dns_subdominio_vs_raiz(monkeypatch):
         D,
         "get_settings",
         lambda: SimpleNamespace(
-            frontend_origin="https://temhorario.sacadaweb.com.br",
-            public_base_url="https://temhorario.sacadaweb.com.br",
-            site_base_url="https://temhorario.sacadaweb.com.br/site",
+            frontend_origin="https://anotaclin.sacadaweb.com.br",
+            public_base_url="https://anotaclin.sacadaweb.com.br",
+            site_base_url="https://anotaclin.sacadaweb.com.br/site",
         ),
     )
     monkeypatch.setattr(
         D,
         "_resolver_ips",
         lambda host: {
-            "temhorario.sacadaweb.com.br": ["203.0.113.50"],
+            "anotaclin.sacadaweb.com.br": ["203.0.113.50"],
             "www.clinicarodrigues.odo.br": ["203.0.113.50"],
             "clinicarodrigues.odo.br": ["198.51.100.99"],
         }.get(host, []),
@@ -134,7 +134,7 @@ def test_instrucoes_e_verificacao_dns_subdominio_vs_raiz(monkeypatch):
     assert inst_sub["eh_subdominio"] is True
     assert inst_sub["registro_recomendado"] == "CNAME"
     assert inst_sub["nome_registro"] == "www"
-    assert inst_sub["valor_recomendado"] == "temhorario.sacadaweb.com.br"
+    assert inst_sub["valor_recomendado"] == "anotaclin.sacadaweb.com.br"
 
     inst_raiz = D.instrucoes_dns("clinicarodrigues.odo.br")
     assert inst_raiz["eh_subdominio"] is False
@@ -158,9 +158,9 @@ def test_cloudflare_proxy_e_duckdns_usam_ip_real_da_vps_e_checagem_http(monkeypa
         D,
         "get_settings",
         lambda: SimpleNamespace(
-            frontend_origin="https://temhorario.sacadaweb.com.br",
-            public_base_url="https://temhorario.sacadaweb.com.br",
-            site_base_url="https://temhorario.sacadaweb.com.br/site",
+            frontend_origin="https://anotaclin.sacadaweb.com.br",
+            public_base_url="https://anotaclin.sacadaweb.com.br",
+            site_base_url="https://anotaclin.sacadaweb.com.br/site",
             site_dns_alvo="",
             site_dns_ip="",
         ),
@@ -169,7 +169,7 @@ def test_cloudflare_proxy_e_duckdns_usam_ip_real_da_vps_e_checagem_http(monkeypa
         D,
         "_resolver_ips",
         lambda host: {
-            "temhorario.sacadaweb.com.br": ["104.21.94.165", "172.67.138.21"],
+            "anotaclin.sacadaweb.com.br": ["104.21.94.165", "172.67.138.21"],
             "paulagarbellini.duckdns.org": ["177.52.83.84"],
         }.get(host, []),
     )

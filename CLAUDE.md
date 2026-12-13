@@ -1,4 +1,4 @@
-# Instruções do projeto Ísis
+# Instruções do projeto AnotaClin (assistente Ísis)
 
 ## Como trabalhamos
 - Idioma: **português simples**, sem jargão desnecessário. Quando usar um termo técnico, explique em uma frase.

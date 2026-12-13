@@ -8,11 +8,11 @@ export function CartaoAcesso({ titulo, subtitulo, children }: { titulo: string; 
   const [semLogo, setSemLogo] = useState(false)
   useEffect(() => {
     aplicarMarca(marca?.cor ?? null)
-    if (marca) document.title = `${marca.nome} · Entrar`
+    document.title = `${marca?.nome ?? 'AnotaClin'} · Entrar`
     return () => aplicarMarca(null)
   }, [marca])
 
-  const nome = marca?.nome ?? 'Ísis'
+  const nome = marca?.nome ?? 'AnotaClin'
   return (
     <main className="grid min-h-full place-items-center bg-bg px-4 py-10">
       <div className="w-full max-w-sm">

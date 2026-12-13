@@ -1,17 +1,17 @@
-# TemHorario — guia inicial de divulgação
+# AnotaClin — guia inicial de divulgação
 
-**Objetivo:** servir de base para publicações, apresentação comercial e materiais de divulgação do TemHorario. As mensagens abaixo usam apenas recursos e decisões que aparecem na documentação do projeto; não prometem resultados, preço ou disponibilidade que ainda não foram definidos aqui.
+**Objetivo:** servir de base para publicações, apresentação comercial e materiais de divulgação do AnotaClin. As mensagens abaixo usam apenas recursos e decisões que aparecem na documentação do projeto; não prometem resultados, preço ou disponibilidade que ainda não foram definidos aqui.
 
-## 1. O que é o TemHorario
+## 1. O que é o AnotaClin
 
-O TemHorario é uma plataforma de atendimento e organização da agenda para clínicas e negócios que trabalham com horários marcados. Pelo WhatsApp, a assistente virtual **Ísis** conversa com clientes, responde dúvidas sobre o negócio e pode marcar, remarcar e cancelar atendimentos conforme os horários, serviços e regras cadastrados pela clínica.
+O AnotaClin é uma plataforma de atendimento e organização da agenda para clínicas e negócios que trabalham com horários marcados. Pelo WhatsApp, a assistente virtual **Ísis** conversa com clientes, responde dúvidas sobre o negócio e pode marcar, remarcar e cancelar atendimentos conforme os horários, serviços e regras cadastrados pela clínica.
 
 A equipe acompanha as conversas, a agenda e os contatos em um painel que também funciona no celular para tarefas do dia a dia. A clínica continua podendo assumir uma conversa quando é preciso atendimento humano.
 
 **Hierarquia de nomes sugerida:**
-- **TemHorario:** nome da plataforma.
+- **AnotaClin:** nome da plataforma.
 - **Ísis:** nome da assistente virtual que atende em nome de cada clínica.
-- Ao apresentar o produto, escrever “Ísis, a assistente virtual do TemHorario” na primeira menção. Depois, usar “Ísis” ou “TemHorario” conforme o contexto.
+- Ao apresentar o produto, escrever “Ísis, a assistente virtual do AnotaClin” na primeira menção. Depois, usar “Ísis” ou “AnotaClin” conforme o contexto.
 
 ## 2. Para quem
 
@@ -23,10 +23,10 @@ Comece a comunicação falando com quem administra a clínica ou organiza o aten
 
 > **Atenda pelo WhatsApp e organize a agenda da clínica em um só lugar.**
 >
-> Ísis, a assistente virtual do TemHorario, ajuda a responder clientes e cuidar de marcações, enquanto a equipe acompanha conversas e agenda pelo painel.
+> Ísis, a assistente virtual do AnotaClin, ajuda a responder clientes e cuidar de marcações, enquanto a equipe acompanha conversas e agenda pelo painel.
 
 ### Versões curtas
-- **WhatsApp, agenda e atendimento da clínica, juntos no TemHorario.**
+- **WhatsApp, agenda e atendimento da clínica, juntos no AnotaClin.**
 - **Mais organização para a agenda. Mais clareza para a equipe.**
 - **A Ísis atende pelo WhatsApp. Sua equipe acompanha pelo painel.**
 
@@ -51,16 +51,16 @@ Evite transformar essa lista em promessa de resultado. O produto ajuda a organiz
 
 > Sua agenda também começa no WhatsApp?
 >
-> Conheça o TemHorario.
+> Conheça o AnotaClin.
 > Atendimento, agenda e equipe no mesmo fluxo.
 
 **Legenda**
 
 As mensagens chegam, a equipe consulta horários, confirma marcações e ainda precisa acompanhar cada conversa.
 
-O TemHorario reúne esse fluxo: a Ísis, assistente virtual da plataforma, atende pelo WhatsApp e ajuda a marcar, remarcar e cancelar horários conforme as regras da clínica. A equipe acompanha as conversas e a agenda pelo painel e pode assumir quando o atendimento precisa de uma pessoa.
+O AnotaClin reúne esse fluxo: a Ísis, assistente virtual da plataforma, atende pelo WhatsApp e ajuda a marcar, remarcar e cancelar horários conforme as regras da clínica. A equipe acompanha as conversas e a agenda pelo painel e pode assumir quando o atendimento precisa de uma pessoa.
 
-Quer conhecer o TemHorario? **Fale com a gente pelo WhatsApp.**
+Quer conhecer o AnotaClin? **Fale com a gente pelo WhatsApp.**
 
 ### B. Post focado na rotina da equipe
 
@@ -72,11 +72,11 @@ Quer conhecer o TemHorario? **Fale com a gente pelo WhatsApp.**
 
 **Legenda**
 
-Com o TemHorario, a equipe acompanha conversas, horários e clientes em um painel. A Ísis pode cuidar de tarefas de agenda pelo WhatsApp, e a recepção continua participando quando necessário.
+Com o AnotaClin, a equipe acompanha conversas, horários e clientes em um painel. A Ísis pode cuidar de tarefas de agenda pelo WhatsApp, e a recepção continua participando quando necessário.
 
 Cada clínica configura seus horários, profissionais, serviços e informações. Assim, a assistente usa as regras cadastradas para orientar o atendimento.
 
-**Conheça o TemHorario.**
+**Conheça o AnotaClin.**
 
 ### C. Roteiro de vídeo curto — 20 a 30 segundos
 
@@ -84,19 +84,19 @@ Cada clínica configura seus horários, profissionais, serviços e informações
 Texto/fala: “O atendimento da sua clínica começa no WhatsApp?”
 
 **Cena 2 — conversa de exemplo com a Ísis**  
-Texto/fala: “A Ísis, assistente virtual do TemHorario, conversa com seus clientes e ajuda a organizar marcações, remarcações e cancelamentos.”
+Texto/fala: “A Ísis, assistente virtual do AnotaClin, conversa com seus clientes e ajuda a organizar marcações, remarcações e cancelamentos.”
 
 **Cena 3 — painel com agenda e conversas**  
 Texto/fala: “E sua equipe acompanha conversas e agenda em um só painel.”
 
-**Cena 4 — marca TemHorario**  
-Texto/fala: “TemHorario. Atendimento e agenda mais organizados para a rotina da sua clínica. Fale com a gente.”
+**Cena 4 — marca AnotaClin**  
+Texto/fala: “AnotaClin. Atendimento e agenda mais organizados para a rotina da sua clínica. Fale com a gente.”
 
 Usar dados fictícios na demonstração; não exibir nomes, telefones ou conversas reais de pacientes.
 
 ### D. Mensagem de apresentação pelo WhatsApp
 
-Olá! Quero apresentar o **TemHorario**, uma plataforma de atendimento e agenda para clínicas. A Ísis, assistente virtual do sistema, pode atender pelo WhatsApp e ajudar com marcações, remarcações e cancelamentos conforme os horários e serviços configurados pela clínica. A equipe acompanha as conversas e a agenda pelo painel e pode assumir o atendimento quando necessário.
+Olá! Quero apresentar o **AnotaClin**, uma plataforma de atendimento e agenda para clínicas. A Ísis, assistente virtual do sistema, pode atender pelo WhatsApp e ajudar com marcações, remarcações e cancelamentos conforme os horários e serviços configurados pela clínica. A equipe acompanha as conversas e a agenda pelo painel e pode assumir o atendimento quando necessário.
 
 Se fizer sentido para sua clínica, podemos combinar uma apresentação.
 
@@ -106,7 +106,7 @@ Se fizer sentido para sua clínica, podemos combinar uma apresentação.
 Atendimento pelo WhatsApp e agenda da clínica em um só lugar.
 
 **Subtítulo**  
-O TemHorario ajuda a organizar conversas, marcações e a rotina da equipe. A Ísis atende pelo WhatsApp conforme as regras cadastradas pela clínica; sua equipe acompanha tudo pelo painel e pode assumir quando necessário.
+O AnotaClin ajuda a organizar conversas, marcações e a rotina da equipe. A Ísis atende pelo WhatsApp conforme as regras cadastradas pela clínica; sua equipe acompanha tudo pelo painel e pode assumir quando necessário.
 
 **Como funciona**
 1. A clínica cadastra seus horários, profissionais, serviços e informações.
@@ -121,7 +121,7 @@ Quer ver como funciona? **Fale com a gente e peça uma apresentação.**
 - Tom simples, próximo e profissional. Falar com a pessoa responsável pela clínica.
 - Mostrar a sequência **WhatsApp → Ísis → painel/equipe**, sem sugerir que a IA substitui a recepção.
 - Preferir capturas da demonstração com nomes e telefones fictícios; ocultar qualquer dado real de paciente.
-- A identidade visual documentada atualmente é a do painel Ísis: fonte Lexend, base clara e rosa queimado; cada clínica pode ter logo e cor próprias. Não há, nos documentos consultados, um manual visual separado da marca TemHorario. Tratar cor, logo e tipografia de peças do TemHorario como provisórias até aprovação da identidade própria.
+- A identidade visual documentada atualmente é a do painel Ísis: fonte Lexend, base clara e rosa queimado; cada clínica pode ter logo e cor próprias. Não há, nos documentos consultados, um manual visual separado da marca AnotaClin. Tratar cor, logo e tipografia de peças do AnotaClin como provisórias até aprovação da identidade própria.
 - Usar exemplos de odontologia como demonstração somente quando a peça for dirigida a clínicas odontológicas; adaptar “consulta”, “sessão”, “profissional” e “cliente/paciente” ao segmento.
 
 ## 7. O que não prometer
@@ -138,7 +138,7 @@ Até a documentação confirmar, não anunciar:
 
 1. Confirmar o canal de contato e o destino do botão de chamada para ação.
 2. Confirmar se a demonstração está acessível e se os dados exibidos são fictícios.
-3. Validar nome, logo, cores e fontes oficiais do TemHorario antes de finalizar a arte.
+3. Validar nome, logo, cores e fontes oficiais do AnotaClin antes de finalizar a arte.
 4. Conferir que cada função citada está habilitada e disponível na versão que será demonstrada.
 5. Se a peça mencionar WhatsApp, não usar marcas, selos ou frases que deem a entender que é a API oficial da Meta.
 
